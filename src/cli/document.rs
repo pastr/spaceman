@@ -578,13 +578,13 @@ impl ConfigDoc {
         let mut out: Vec<WorkspaceId> = WorkspaceId::numbered().collect();
         let mut named = BTreeSet::new();
         for entry in &self.workspaces {
-            if entry.workspace.letter().is_some() {
+            if entry.workspace.is_named() {
                 named.insert(entry.workspace);
             }
         }
         for rule in &self.rules {
             if let Some(workspace) = rule.workspace
-                && workspace.letter().is_some()
+                && workspace.is_named()
             {
                 named.insert(workspace);
             }

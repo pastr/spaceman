@@ -696,6 +696,65 @@ fn pinned_floats_do_not_place_their_app_on_a_workspace() {
 }
 
 #[test]
+fn function_key_workspaces_parse_format_and_stay_apart_from_the_letter_f() {
+    let f = WorkspaceId::named('F').unwrap();
+    assert_eq!(WorkspaceId::parse("f").unwrap(), f);
+    assert_eq!(f.function_key(), None);
+    for n in 1..=9u8 {
+        let workspace = WorkspaceId::function(n).unwrap();
+        assert_eq!(workspace.to_string(), format!("F{n}"));
+        assert_eq!(WorkspaceId::parse(&format!("F{n}")).unwrap(), workspace);
+        assert_eq!(WorkspaceId::parse(&format!("f{n}")).unwrap(), workspace);
+        assert!(workspace.is_named());
+        assert_eq!(workspace.function_key(), Some(n));
+        assert_eq!(
+            (workspace.number(), workspace.letter(), workspace.pool()),
+            (None, None, None)
+        );
+        assert_eq!(workspace.canonical(), workspace);
+        let json = serde_json::to_string(&workspace).unwrap();
+        assert_eq!(json, format!("\"F{n}\""));
+        assert_eq!(
+            serde_json::from_str::<WorkspaceId>(&json).unwrap(),
+            workspace
+        );
+    }
+    for invalid in ["F0", "F10", "F12", "FF", "F+1", "1F", ""] {
+        assert!(WorkspaceId::parse(invalid).is_err(), "{invalid}");
+    }
+    let distinct: HashSet<_> = WorkspaceId::all_slots()
+        .map(WorkspaceId::unique_key)
+        .collect();
+    assert_eq!(distinct.len(), WorkspaceId::TOTAL_SLOTS);
+}
+
+/// Saved lists are positional, so `F1`–`F9` come after every slot an earlier version wrote.
+#[test]
+fn function_key_workspaces_leave_earlier_saved_positions_alone() {
+    assert_eq!(WorkspaceId::named('A').unwrap().index(), 10);
+    assert_eq!(WorkspaceId::named('Z').unwrap().index(), 35);
+    assert_eq!(WorkspaceId::function(1).unwrap().index(), 36);
+
+    let f9 = WorkspaceId::function(9).unwrap();
+    let tiled = window(10);
+    let mut workspaces = Workspaces::default();
+    workspaces.enable(f9);
+    workspaces.engine_mut(f9).insert_slot(Slot {
+        id: SlotId(1),
+        binding: BindingState::Bound(tiled.clone()),
+    });
+    workspaces.switch(f9);
+    let json = serde_json::to_string(&workspaces.state()).unwrap();
+    let state: WorkspaceState = serde_json::from_str(&json).unwrap();
+    state.validate().unwrap();
+    assert!(state.named_workspaces_in_use().contains(&f9));
+    let mut restored = Workspaces::default();
+    restored.restore(state);
+    assert_eq!(restored.workspace_of(&tiled), Some(f9));
+    assert_eq!(restored.active_for(&DisplaySelector::Main), Some(f9));
+}
+
+#[test]
 fn per_display_workspace_pools_format_and_persist_cleanly() {
     for pool in 0..=WorkspaceId::EXTRA_DISPLAY_POOLS {
         for n in 1..=10u8 {

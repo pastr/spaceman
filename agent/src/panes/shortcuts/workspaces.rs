@@ -1,10 +1,10 @@
 //! Workspace shortcut rows for Settings › Shortcuts: reflects `[shortcuts.bindings]`,
-//! `defaults = false`, and `modifier` for numbered (1–10) and enabled named (A–Z) workspaces,
+//! `defaults = false`, and `modifier` for numbered (1–10) and enabled named (A–Z, F1–F9) workspaces,
 //! matching the hotkey planner's precedence (`src/hotkeys.rs`).
 
 use spaceman::{
     WorkspaceId,
-    shortcuts::{Chord, Command, Key, Modifiers, Shortcuts},
+    shortcuts::{Chord, Command, Modifiers, Shortcuts, workspace_key},
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -43,9 +43,12 @@ impl WorkspaceKind {
     }
 }
 
+/// The keycap legend standing for every named workspace while none has a row of its own.
+pub const NAMED_KEYCAP: &str = "A…Z, F1…F9";
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum RowKeys {
-    /// A compact built-in range (for example `⌥` + `1…9, 0` or `⌥` + `A…Z`).
+    /// A compact built-in range (for example `⌥` + `1…9, 0` or `⌥` + `A…Z, F1…F9`).
     Range(Vec<String>),
     /// Zero, one, or more explicit chords (rendered identically to catalog action rows, showing
     /// `Not set` when empty).
@@ -70,14 +73,9 @@ fn command_for(kind: WorkspaceKind, workspace: WorkspaceId) -> Command {
 }
 
 fn default_chord(kind: WorkspaceKind, workspace: WorkspaceId, base: Modifiers) -> Chord {
-    let key = match (workspace.number(), workspace.letter()) {
-        (Some(number), _) => Key::Number(number),
-        (_, Some(letter)) => Key::Character(letter.to_ascii_lowercase()),
-        _ => unreachable!("workspace ID is always valid"),
-    };
     Chord {
         modifiers: kind.modifiers(base),
-        key,
+        key: workspace_key(workspace),
     }
 }
 
@@ -261,38 +259,38 @@ fn named_rows(
     kind: WorkspaceKind,
     include: Include<'_>,
 ) -> Vec<WorkspaceRow> {
-    let mut default_letters: Vec<char> = Vec::new();
-    let mut entries: Vec<(char, WorkspaceRow)> = Vec::new();
+    let mut defaults: Vec<WorkspaceId> = Vec::new();
+    let mut entries: Vec<(WorkspaceId, WorkspaceRow)> = Vec::new();
 
     for &workspace in named {
-        let Some(letter) = workspace.letter() else {
+        if !workspace.is_named() {
             continue;
-        };
+        }
         if include.is_some_and(|include| !include(workspace)) {
             continue;
         }
         let default = default_chord(kind, workspace, shortcuts.modifier);
         let chords = active_chords(shortcuts, kind, workspace);
         if shortcuts.defaults && chords == [default] {
-            default_letters.push(letter);
+            defaults.push(workspace);
         } else if chords.is_empty() && switched_by_its_group(shortcuts, kind, workspace) {
             continue;
         } else if shortcuts.defaults || !chords.is_empty() {
             entries.push((
-                letter,
+                workspace,
                 WorkspaceRow {
-                    key: format!("{}-{letter}", kind.key_prefix()),
-                    title: format!("{} {letter}", kind.title_prefix()),
+                    key: format!("{}-{workspace}", kind.key_prefix()),
+                    title: format!("{} {workspace}", kind.title_prefix()),
                     keys: RowKeys::Chords(chords),
                 },
             ));
         }
     }
 
-    // The generic A…Z row names no workspace, so a filtered list never shows it.
+    // The generic A…Z, F1…F9 row names no workspace, so a filtered list never shows it.
     if include.is_none() && shortcuts.defaults && entries.is_empty() {
         let mut caps = kind.modifiers(shortcuts.modifier).keycaps();
-        caps.push("A…Z".into());
+        caps.push(NAMED_KEYCAP.into());
         return vec![WorkspaceRow {
             key: format!("{}-named", kind.key_prefix()),
             title: kind.named_default_title().to_owned(),
@@ -300,10 +298,10 @@ fn named_rows(
         }];
     }
 
-    if let Some(&first) = default_letters.first() {
-        let joined = default_letters
+    if let Some(&first) = defaults.first() {
+        let joined = defaults
             .iter()
-            .map(char::to_string)
+            .map(ToString::to_string)
             .collect::<Vec<_>>()
             .join(", ");
         let mut caps = kind.modifiers(shortcuts.modifier).keycaps();
@@ -404,12 +402,12 @@ mod tests {
                 WorkspaceRow {
                     key: "switch-named".into(),
                     title: "Switch to a named workspace".into(),
-                    keys: RowKeys::Range(vec!["⌥".into(), "A…Z".into()]),
+                    keys: RowKeys::Range(vec!["⌥".into(), NAMED_KEYCAP.into()]),
                 },
                 WorkspaceRow {
                     key: "move-named".into(),
                     title: "Move window to a named workspace".into(),
-                    keys: RowKeys::Range(vec!["⌥".into(), "⇧".into(), "A…Z".into()]),
+                    keys: RowKeys::Range(vec!["⌥".into(), "⇧".into(), NAMED_KEYCAP.into()]),
                 },
             ]
         );
@@ -551,6 +549,32 @@ mod tests {
             }
         );
         assert_eq!(list[4].title, "Move window to a named workspace");
+    }
+
+    #[test]
+    fn function_key_workspaces_list_after_the_letters() {
+        let named = [
+            WorkspaceId::named('D').unwrap(),
+            WorkspaceId::function(1).unwrap(),
+            WorkspaceId::function(3).unwrap(),
+        ];
+        let list = rows(
+            &parse("[shortcuts.bindings]\n\"alt+f3\" = \"none\"\n"),
+            &named,
+        );
+        assert_eq!(list[2].title, "Switch to workspace D, F1");
+        assert_eq!(
+            list[2].keys,
+            RowKeys::Range(vec!["⌥".into(), "D, F1".into()])
+        );
+        assert_eq!(list[3].title, "Switch to workspace F3");
+        assert_eq!(list[3].keys, RowKeys::Chords(Vec::new()));
+        // Nothing about Move was changed, so it keeps the one row for every name.
+        assert_eq!(list[4].title, "Move window to a named workspace");
+        assert_eq!(
+            list[4].keys,
+            RowKeys::Range(vec!["⌥".into(), "⇧".into(), NAMED_KEYCAP.into()])
+        );
     }
 
     #[test]

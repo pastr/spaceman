@@ -75,8 +75,8 @@ ln -sf "/Applications/Spaceman.app/Contents/MacOS/spaceman" "$HOME/.local/bin/sp
 | --- | --- |
 | `Option+1` … `Option+0` | Switch to workspace 1 … 10 |
 | `Option+Shift+1` … `Option+Shift+0` | Move focused window to workspace 1 … 10 |
-| `Option+A` … `Option+Z` | Switch to a configured named workspace |
-| `Option+Shift+A` … `Option+Shift+Z` | Move focused window to a configured named workspace |
+| `Option+A` … `Option+Z`, `Option+F1` … `Option+F9` | Switch to a configured named workspace |
+| `Option+Shift+A` … `Option+Shift+Z`, `Option+Shift+F1` … `Option+Shift+F9` | Move focused window to a configured named workspace |
 | `Option+Tab` | Focus the workspace focused before this one, on any display |
 | `Option+backtick` | Focus the next window in the workspace (tiles in stable order, then floating windows) |
 | `Option+Shift+backtick` | Focus the previous window in that same order |
@@ -94,7 +94,7 @@ CLI: `spaceman ctl switch 2`, `spaceman ctl move 7`, `spaceman ctl back-and-fort
 
 Config lives at `~/Library/Application Support/Spaceman/config.toml`, loaded at startup and
 reloaded automatically when the file changes (`SPACEMAN_CONFIG` overrides the path; newly enabled
-named-workspace letters `A`–`Z` register their built-in shortcuts on the next app start).
+named workspaces `A`–`Z`, `F1`–`F9` register their built-in shortcuts on the next app start).
 Workspaces 1–5 prefer the main display, 6–10 the secondary; `[[workspaces]]` entries set `monitor`
 (`main`, `secondary`, a display UUID, or a display name) and/or `launch` (a single bundle ID string
 or an ordered array of bundle IDs, such as `launch = ["com.mitchellh.ghostty", "com.apple.Notes"]`,

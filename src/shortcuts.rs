@@ -297,6 +297,21 @@ const fn str_eq(left: &str, right: &str) -> bool {
     true
 }
 
+/// The key that, with the base modifier, switches to `workspace` by default.
+#[must_use]
+pub const fn workspace_key(workspace: WorkspaceId) -> Key {
+    match (
+        workspace.number(),
+        workspace.letter(),
+        workspace.function_key(),
+    ) {
+        (Some(number), _, _) => Key::Number(number),
+        (_, Some(letter), _) => Key::Character(letter.to_ascii_lowercase()),
+        (_, _, Some(key)) => Key::Code(FUNCTION_KEY_CODES[key as usize - 1]),
+        (None, None, None) => unreachable!(),
+    }
+}
+
 /// Whether `chord` is a built-in default shortcut under `base` (with `named_workspaces`
 /// enabled) — i.e. a shortcut that moves when `[shortcuts] modifier` changes.
 ///
@@ -314,12 +329,9 @@ pub fn is_built_in_chord(chord: Chord, base: Modifiers, named_workspaces: &[Work
     if matches!(chord.key, Key::Number(1..=10)) {
         return true;
     }
-    if let Key::Character(character) = chord.key
-        && named_workspaces.iter().any(|workspace| {
-            workspace
-                .letter()
-                .is_some_and(|letter| letter.eq_ignore_ascii_case(&character))
-        })
+    if named_workspaces
+        .iter()
+        .any(|&workspace| workspace_key(workspace) == chord.key)
     {
         return true;
     }

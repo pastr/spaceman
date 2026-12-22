@@ -226,7 +226,7 @@ impl MainThreadAgent {
                     .workspaces()
                     .iter()
                     .copied()
-                    .filter(|workspace| workspace.letter().is_some())
+                    .filter(|workspace| workspace.is_named())
                     .collect(),
             ),
             undo_ack: self.setup.undo_ack(),

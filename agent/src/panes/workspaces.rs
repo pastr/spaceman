@@ -216,7 +216,7 @@ pub fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
             .doc
             .workspaces_with_referenced(std::iter::empty())
             .into_iter()
-            .filter(|workspace| workspace.letter().is_some())
+            .filter(|workspace| workspace.is_named())
             .collect();
         if !named.is_empty() {
             let rows: Vec<El> = named

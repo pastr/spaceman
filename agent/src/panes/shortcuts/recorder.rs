@@ -274,7 +274,7 @@ pub fn enabled_named_workspaces(ui: &Ui) -> Vec<WorkspaceId> {
     let mut named = ui.doc.named_workspaces();
     if let Some(agent) = &ui.agent {
         for &workspace in &agent.active_workspaces {
-            if workspace.letter().is_some() && !named.contains(&workspace) {
+            if workspace.is_named() && !named.contains(&workspace) {
                 named.push(workspace);
             }
         }
@@ -296,7 +296,7 @@ pub fn running_named_workspaces(ui: &Ui) -> Vec<WorkspaceId> {
             let mut named = registered
                 .iter()
                 .copied()
-                .filter(|workspace| workspace.letter().is_some())
+                .filter(|workspace| workspace.is_named())
                 .collect::<Vec<_>>();
             named.sort();
             named.dedup();

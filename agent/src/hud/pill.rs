@@ -98,7 +98,7 @@ impl HudView<'_> {
     /// fresh marker starts on, so the marker glides smoothly without the capsule wobbling.
     #[must_use]
     pub fn entries(&self) -> Vec<UiHudWorkspace> {
-        // Where `workspace` sits in the row's listing order; an empty `order` is 1-10, then A-Z.
+        // Where `workspace` sits in the row's listing order; an empty `order` is 1-10, A-Z, then F1-F9.
         let rank = |workspace: WorkspaceId| {
             let position = self
                 .row

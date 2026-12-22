@@ -150,3 +150,21 @@ fn per_display_numbers_resolve_before_focus_moves() {
     };
     assert_eq!(result.unwrap().active, vec![ws(2), s]);
 }
+
+/// Numbers, letters and function keys, each kind on its own monitor.
+#[test]
+fn a_group_mixes_numbers_letters_and_function_keys() {
+    let s = WorkspaceId::named('S').unwrap();
+    let f3 = WorkspaceId::function(3).unwrap();
+    let mut rt = rig_with(
+        &[(10, 1, CENTER), (60, 6, LEFT), (90, 9, RIGHT)],
+        "[[workspaces]]\nworkspace = 'S'\nmonitor = 'left'\n\
+         [[workspaces]]\nworkspace = 'F3'\nmonitor = 'right'\n",
+        "right",
+    );
+    act(&mut rt, WorkerAction::SwitchGroup(vec![ws(5), s, f3]));
+    assert_eq!(shown(&rt), vec![ws(5), s, f3]);
+    for hidden in [10, 60, 90] {
+        assert!(rt.parked.contains_key(&win(hidden)), "{hidden}");
+    }
+}

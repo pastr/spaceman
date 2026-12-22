@@ -64,7 +64,7 @@ pub(super) fn items(
 }
 
 /// Option key equivalent for a menu row: numbered workspaces bind only when their display section
-/// owns the number shortcuts, while global named workspaces (`A`–`Z`) always keep theirs.
+/// owns the number shortcuts, while global named workspaces (`A`–`Z`, `F1`–`F9`) always keep theirs.
 fn row_key_equivalent(workspace: WorkspaceId, bind_number_shortcuts: bool) -> String {
     if workspace.number().is_some() && !bind_number_shortcuts {
         String::new()
@@ -132,12 +132,22 @@ const fn row_title_kind(live_apps: usize, icon_count: usize) -> RowTitleKind {
     }
 }
 
+const NS_F1_FUNCTION_KEY: u32 = 0xF704;
+
 /// The key that, with Option, switches to `workspace` (the same as its global shortcut).
 pub(crate) fn key_equivalent(workspace: WorkspaceId) -> String {
-    match (workspace.number(), workspace.letter()) {
-        (Some(number), _) => (number % 10).to_string(),
-        (None, Some(letter)) => letter.to_ascii_lowercase().to_string(),
-        (None, None) => String::new(),
+    match (
+        workspace.number(),
+        workspace.letter(),
+        workspace.function_key(),
+    ) {
+        (Some(number), _, _) => (number % 10).to_string(),
+        (_, Some(letter), _) => letter.to_ascii_lowercase().to_string(),
+        // AppKit names function keys by private-use characters, from `NSF1FunctionKey` up.
+        (_, _, Some(key)) => char::from_u32(NS_F1_FUNCTION_KEY + u32::from(key) - 1)
+            .map(String::from)
+            .unwrap_or_default(),
+        (None, None, None) => String::new(),
     }
 }
 
@@ -248,6 +258,10 @@ mod tests {
         assert_eq!(key_equivalent(WorkspaceId::ONE), "1");
         assert_eq!(key_equivalent(WorkspaceId::new(10).unwrap()), "0");
         assert_eq!(key_equivalent(WorkspaceId::named('D').unwrap()), "d");
+        assert_eq!(
+            key_equivalent(WorkspaceId::function(3).unwrap()),
+            "\u{f706}"
+        );
     }
 
     #[test]

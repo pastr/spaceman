@@ -162,7 +162,7 @@ impl Workspaces {
                 && !(self.per_display
                     && has_fronts
                     && *lane != DisplaySelector::Main
-                    && ws.letter().is_some()
+                    && ws.is_named()
                     && !self
                         .displays
                         .fronts()
@@ -256,13 +256,13 @@ impl Workspaces {
             if self.assignment(workspace) == &selector {
                 if (self.per_display || !display_pools.is_empty())
                     && selector != DisplaySelector::Main
-                    && workspace.letter().is_some()
+                    && workspace.is_named()
                     && !fronts.is_empty()
                     && !fronts.iter().any(|(_, lane)| lane == &selector)
                 {
                     continue;
                 }
-                if workspace.letter().is_some() {
+                if workspace.is_named() {
                     restored_named_lanes.insert(selector.clone());
                 }
                 self.displays.set_lane(selector, workspace);
@@ -277,7 +277,7 @@ impl Workspaces {
                 .lanes()
                 .filter(|(selector, ws)| {
                     **selector != DisplaySelector::Main
-                        && ws.letter().is_some()
+                        && ws.is_named()
                         && !restored_named_lanes.contains(*selector)
                 })
                 .map(|(selector, _)| selector.clone())
@@ -353,7 +353,7 @@ impl Workspaces {
             .iter()
             .copied()
             .filter(|workspace| {
-                workspace.letter().is_some() && !keep(*workspace) && !in_use.contains(workspace)
+                workspace.is_named() && !keep(*workspace) && !in_use.contains(workspace)
             })
             .collect();
         if disabled.is_empty() {

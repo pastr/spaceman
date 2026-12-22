@@ -18,7 +18,7 @@ Spaceman is an experimental public preview rather than a broadly qualified relea
   plus workspace `monitor` and `launch` settings; regex title matching and orthogonal app-space
   schemas are intentionally omitted.
 - Rule, workspace, shortcut, gap, and `[settings]` edits reload live, while newly referenced named
-  workspace letters (`A`–`Z`) register built-in global shortcuts on the next app start, and
+  workspaces (`A`–`Z`, `F1`–`F9`) register built-in global shortcuts on the next app start, and
   `spaceman ctl restart` exits after restoring windows without relaunching on its own.
 - **macOS Spaces:** Spaceman assumes one macOS Space per display. Windows on other Spaces are
   adopted when shown, and returning to a Space where every saved tiled window is still present

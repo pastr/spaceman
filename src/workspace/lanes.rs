@@ -55,7 +55,7 @@ impl Workspaces {
         self.enable(workspace);
         let previous = self.assignments[workspace.index()].clone();
         let skip_per_display_named_seed =
-            self.per_display && display != DisplaySelector::Main && workspace.letter().is_some();
+            self.per_display && display != DisplaySelector::Main && workspace.is_named();
         if previous == display {
             if !skip_per_display_named_seed && self.displays.lane(&display).is_none() {
                 self.displays.set_lane(display.clone(), workspace);

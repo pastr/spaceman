@@ -59,11 +59,11 @@ impl Doc {
         }
     }
 
-    /// Named workspaces (`A`–`Z`) enabled by `[[rules]]` or `[[workspaces]]` in this file.
+    /// Named workspaces (`A`–`Z`, `F1`–`F9`) enabled by `[[rules]]` or `[[workspaces]]` in this file.
     pub fn named_workspaces(&self) -> Vec<WorkspaceId> {
         self.workspaces_with_referenced(std::iter::empty())
             .into_iter()
-            .filter(|workspace| workspace.letter().is_some())
+            .filter(|workspace| workspace.is_named())
             .collect()
     }
 
@@ -104,7 +104,7 @@ impl Doc {
     pub fn set_monitor(&mut self, workspace: WorkspaceId, monitor: Option<&str>) {
         let has_launch = self.launch(workspace).is_some();
         let keep_named =
-            workspace.letter().is_some() && !self.has_workspace_route(workspace) && !has_launch;
+            workspace.is_named() && !self.has_workspace_route(workspace) && !has_launch;
         self.edit_workspace_field(
             workspace,
             "monitor",
@@ -127,7 +127,7 @@ impl Doc {
     pub fn set_launches(&mut self, workspace: WorkspaceId, launches: &[String]) {
         let has_monitor = self.monitor(workspace).is_some();
         let keep_named =
-            workspace.letter().is_some() && !self.has_workspace_route(workspace) && !has_monitor;
+            workspace.is_named() && !self.has_workspace_route(workspace) && !has_monitor;
         let next = match launches {
             [] => None,
             [only] => Some(Value::from(only.as_str())),

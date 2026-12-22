@@ -322,7 +322,7 @@ impl<B: WorkspaceBackend> WorkspaceRuntime<B> {
             }
         }
         for workspace in self.config.ordered_workspaces() {
-            if workspace.letter().is_some() && !out.contains(&workspace) {
+            if workspace.is_named() && !out.contains(&workspace) {
                 out.push(workspace);
             }
         }

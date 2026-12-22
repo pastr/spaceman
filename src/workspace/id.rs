@@ -7,7 +7,11 @@ pub struct WorkspaceId(u8);
 
 impl WorkspaceId {
     pub const NUMBERED_COUNT: usize = 10;
-    pub const COUNT: usize = Self::NUMBERED_COUNT + 26;
+    const LETTER_COUNT: usize = 26;
+    /// Named workspaces `F1..=F9`, after the letters so saved state from before them still
+    /// lines up.
+    pub const FUNCTION_COUNT: usize = 9;
+    pub const COUNT: usize = Self::NUMBERED_COUNT + Self::LETTER_COUNT + Self::FUNCTION_COUNT;
     /// Extra per-display numbered workspace pools (for up to 8 displays total).
     pub(crate) const EXTRA_DISPLAY_POOLS: usize = 7;
     pub(crate) const TOTAL_SLOTS: usize =
@@ -22,7 +26,11 @@ impl WorkspaceId {
         (1..=Self::NUMBERED_COUNT as u8)
             .contains(&value)
             .then_some(Self(value))
-            .ok_or_else(|| format!("workspace must be 1 through 10 or A through Z, got {value}"))
+            .ok_or_else(|| {
+                format!(
+                    "workspace must be 1 through 10, A through Z, or F1 through F9, got {value}"
+                )
+            })
     }
 
     pub fn named(letter: char) -> Result<Self, String> {
@@ -30,16 +38,41 @@ impl WorkspaceId {
         letter
             .is_ascii_uppercase()
             .then_some(Self(11 + (letter as u8 - b'A')))
-            .ok_or_else(|| format!("workspace must be 1 through 10 or A through Z, got {letter:?}"))
+            .ok_or_else(|| {
+                format!(
+                    "workspace must be 1 through 10, A through Z, or F1 through F9, got {letter:?}"
+                )
+            })
+    }
+
+    /// Named workspace `F1..=F9`.
+    pub fn function(number: u8) -> Result<Self, String> {
+        (1..=Self::FUNCTION_COUNT as u8)
+            .contains(&number)
+            .then_some(Self(
+                (Self::NUMBERED_COUNT + Self::LETTER_COUNT) as u8 + number,
+            ))
+            .ok_or_else(|| {
+                format!(
+                    "workspace must be 1 through 10, A through Z, or F1 through F9, got F{number}"
+                )
+            })
     }
 
     pub fn parse(value: &str) -> Result<Self, String> {
         value.parse::<u8>().ok().map(Self::new).unwrap_or_else(|| {
+            if let Some(number) = value
+                .strip_prefix(['F', 'f'])
+                .filter(|digits| digits.len() == 1)
+                .and_then(|digits| digits.parse().ok())
+            {
+                return Self::function(number);
+            }
             let mut characters = value.chars();
             match (characters.next(), characters.next()) {
                 (Some(letter), None) => Self::named(letter),
                 _ => Err(format!(
-                    "workspace must be 1 through 10 or A through Z, got {value:?}"
+                    "workspace must be 1 through 10, A through Z, or F1 through F9, got {value:?}"
                 )),
             }
         })
@@ -58,15 +91,34 @@ impl WorkspaceId {
 
     #[must_use]
     pub const fn letter(self) -> Option<char> {
-        if self.0 > Self::NUMBERED_COUNT as u8 && self.0 <= Self::COUNT as u8 {
+        if self.0 > Self::NUMBERED_COUNT as u8
+            && self.0 <= (Self::NUMBERED_COUNT + Self::LETTER_COUNT) as u8
+        {
             Some((b'A' + self.0 - 11) as char)
         } else {
             None
         }
     }
 
+    /// `1..=9` for named workspaces `F1..=F9`.
+    #[must_use]
+    pub const fn function_key(self) -> Option<u8> {
+        let first = (Self::NUMBERED_COUNT + Self::LETTER_COUNT) as u8;
+        if self.0 > first && self.0 <= Self::COUNT as u8 {
+            Some(self.0 - first)
+        } else {
+            None
+        }
+    }
+
+    /// Whether this is an opt-in named workspace (`A..=Z` or `F1..=F9`) rather than a number.
+    #[must_use]
+    pub const fn is_named(self) -> bool {
+        self.number().is_none()
+    }
+
     /// Maps any display pool's numbered workspace `1..=10` to its canonical `WorkspaceId(1..=10)`.
-    /// Named workspaces `A..=Z` are returned unchanged.
+    /// Named workspaces are returned unchanged.
     #[must_use]
     pub const fn canonical(self) -> Self {
         match self.number() {
@@ -76,7 +128,7 @@ impl WorkspaceId {
     }
 
     /// Which display pool owns this numbered workspace (`0` for main/shared, `1..=7` for extra
-    /// displays under `settings.per_display_workspaces`), or `None` for named workspaces `A..=Z`.
+    /// displays under `settings.per_display_workspaces`), or `None` for named workspaces.
     #[must_use]
     pub(crate) const fn pool(self) -> Option<usize> {
         if self.0 <= Self::NUMBERED_COUNT as u8 {
@@ -134,7 +186,7 @@ impl WorkspaceId {
         )
     }
 
-    /// Distinct numeric key across every display pool and named workspace (`1..=106`), for UI
+    /// Distinct numeric key across every display pool and named workspace (`1..=115`), for UI
     /// element keys that must stay unique when multiple displays show workspaces `"1"`..`"10"`.
     #[must_use]
     pub const fn unique_key(self) -> u8 {
@@ -145,17 +197,15 @@ impl WorkspaceId {
     pub(crate) const fn index(self) -> usize {
         (self.0 - 1) as usize
     }
-
-    const fn named_letter(self) -> char {
-        (b'A' + self.0.saturating_sub(11)) as char
-    }
 }
 
 impl fmt::Display for WorkspaceId {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self.number() {
-            Some(number) => write!(formatter, "{number}"),
-            None => write!(formatter, "{}", self.named_letter()),
+        match (self.number(), self.letter(), self.function_key()) {
+            (Some(number), _, _) => write!(formatter, "{number}"),
+            (_, Some(letter), _) => write!(formatter, "{letter}"),
+            (_, _, Some(key)) => write!(formatter, "F{key}"),
+            (None, None, None) => unreachable!("workspace ID is always valid"),
         }
     }
 }
@@ -172,7 +222,7 @@ impl Serialize for WorkspaceId {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         match self.number() {
             Some(number) => serializer.serialize_u8(number),
-            None => serializer.serialize_char(self.named_letter()),
+            None => serializer.collect_str(self),
         }
     }
 }

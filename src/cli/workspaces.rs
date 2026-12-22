@@ -272,7 +272,7 @@ fn run_launch(args: &[&str], path_override: Option<&Path>) -> Result<String, Str
                 } else if doc.workspaces[index].monitor.is_some() {
                     doc.workspaces[index].launch = None;
                     true
-                } else if workspace.letter().is_some() && !referenced_by_rule {
+                } else if workspace.is_named() && !referenced_by_rule {
                     doc.workspaces[index].launch = None;
                     doc.workspaces[index].monitor = Some(default_monitor_for(workspace).into());
                     true

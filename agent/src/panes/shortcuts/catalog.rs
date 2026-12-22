@@ -3,7 +3,7 @@
 
 use spaceman::{
     WorkspaceId,
-    shortcuts::{self, Chord, Command, Key, Modifiers, Shortcuts},
+    shortcuts::{self, Chord, Command, Key, Modifiers, Shortcuts, workspace_key},
 };
 
 /// One rebindable shortcut.
@@ -157,16 +157,12 @@ impl Occupant {
     }
 }
 
-/// The enabled named workspace whose letter `key` types, if any.
+/// The enabled named workspace whose letter or function key `key` is, if any.
 pub fn named_workspace_for_key(named_workspaces: &[WorkspaceId], key: Key) -> Option<WorkspaceId> {
-    let Key::Character(character) = key else {
-        return None;
-    };
-    named_workspaces.iter().copied().find(|workspace| {
-        workspace
-            .letter()
-            .is_some_and(|letter| letter.eq_ignore_ascii_case(&character))
-    })
+    named_workspaces
+        .iter()
+        .copied()
+        .find(|&workspace| workspace_key(workspace) == key)
 }
 
 /// What `chord` runs under `shortcuts` and `named_workspaces`, if anything.
@@ -313,6 +309,13 @@ mod tests {
         );
         assert!(find("balance").unwrap().chords(&hyper, &[]).is_empty());
         // An enabled named workspace H takes precedence over built-in Focus left.
+        let f1 = [WorkspaceId::function(1).unwrap()];
+        let switch_f1 = shortcuts::parse_chord("alt+f1").unwrap();
+        assert_eq!(
+            occupant(&Shortcuts::default(), &f1, switch_f1),
+            Some(Occupant::Other("Switch to workspace F1".into()))
+        );
+        assert_eq!(occupant(&Shortcuts::default(), &[], switch_f1), None);
         let h = [WorkspaceId::named('H').unwrap()];
         assert!(focus_left.chords(&Shortcuts::default(), &h).is_empty());
     }

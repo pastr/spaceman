@@ -75,7 +75,7 @@ Accessibility permission and global shortcuts are available, automatic tiling st
 | --- | --- |
 | `⌥1` … `⌥9`, `⌥0` | Switch to workspace 1 … 10 (repeat on the focused workspace to cycle tiles) |
 | `⌥⇧1` … `⌥⇧9`, `⌥⇧0` | Move the focused window to workspace 1 … 10 |
-| `⌥A` … `⌥Z` / `⌥⇧A` … `⌥⇧Z` | Switch or move the focused window to an enabled named workspace |
+| `⌥A` … `⌥Z`, `⌥F1` … `⌥F9` / add `⇧` | Switch or move the focused window to an enabled named workspace |
 | `⌥Tab` / `⌥⇧Tab` | Focus the previous workspace / move the focused workspace to the next display |
 | `⌥H` `⌥J` `⌥K` `⌥L` | Focus left, down, up, or right (including across displays) |
 | `⌥⇧H` `⌥⇧J` `⌥⇧K` `⌥⇧L` | Move or nest the focused tile in that direction |

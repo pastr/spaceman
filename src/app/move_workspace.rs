@@ -630,7 +630,7 @@ impl<B: WorkspaceBackend> WorkspaceRuntime<B> {
         }
         let per_display_extra =
             self.workspaces.is_per_display() && source_display_id != outputs.main().id;
-        let active_allowed = |ws: WorkspaceId| !per_display_extra || ws.letter().is_none();
+        let active_allowed = |ws: WorkspaceId| !per_display_extra || !ws.is_named();
         if per_display_extra {
             let preferred_source = DisplaySelector::Preferred(source_display_id.to_owned());
             if &preferred_source != old_selector
@@ -659,7 +659,7 @@ impl<B: WorkspaceBackend> WorkspaceRuntime<B> {
             WorkspaceId::all_slots()
                 .filter(|&candidate| {
                     eligible(candidate)
-                        && (allow_named || candidate.letter().is_none())
+                        && (allow_named || !candidate.is_named())
                         && self.workspaces.assignment(candidate) == old_selector
                 })
                 .min_by_key(|&candidate| (candidate.canonical(), candidate))
@@ -692,7 +692,7 @@ impl<B: WorkspaceBackend> WorkspaceRuntime<B> {
             WorkspaceId::all_slots()
                 .filter(|&candidate| {
                     eligible(candidate)
-                        && (allow_named || candidate.letter().is_none())
+                        && (allow_named || !candidate.is_named())
                         && (!exact_only
                             || outputs
                                 .resolve_exact(self.workspaces.assignment(candidate))

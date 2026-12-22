@@ -142,7 +142,7 @@ impl HotkeyPlan {
         let named = enabled
             .iter()
             .copied()
-            .filter(|workspace| workspace.letter().is_some())
+            .filter(|workspace| workspace.is_named())
             .collect::<Vec<_>>();
         for binding in &shortcuts.bindings {
             // `none` on a built-in chord unbinds that built-in shortcut by name. Reserving the
@@ -195,11 +195,7 @@ fn push_defaults(plan: &mut PlanBuilder<'_>, enabled: &[WorkspaceId], base: u32)
         .filter_map(|workspace| workspace.letter().map(|letter| letter.to_ascii_lowercase()))
         .collect::<Vec<_>>();
     for workspace in WorkspaceId::all().filter(|workspace| enabled.contains(workspace)) {
-        let key = match (workspace.number(), workspace.letter()) {
-            (Some(number), _) => LogicalKey::Semantic(SemanticKey::Workspace(number)),
-            (_, Some(letter)) => LogicalKey::Character(letter.to_ascii_lowercase()),
-            _ => unreachable!("workspace ID is always valid"),
-        };
+        let key = logical_key(shortcuts::workspace_key(workspace));
         plan.push(
             key,
             base,
@@ -911,6 +907,40 @@ mod tests {
         );
         assert_eq!(action(&plan, "focus left"), None);
         assert_eq!(action(&plan, "move window left"), None);
+    }
+
+    #[test]
+    fn function_key_workspaces_register_their_own_keys_when_enabled() {
+        let f1 = WorkspaceId::function(1).unwrap();
+        let f9 = WorkspaceId::function(9).unwrap();
+        let mut enabled = WorkspaceId::numbered().collect::<Vec<_>>();
+        let plan = HotkeyPlan::from_layout(&enabled, &Shortcuts::default(), &layout()).unwrap();
+        assert_eq!(action(&plan, "switch workspace F1"), None);
+        enabled.extend([f1, f9]);
+        let plan = HotkeyPlan::from_layout(&enabled, &Shortcuts::default(), &layout()).unwrap();
+        // kVK_F1 and kVK_F9.
+        for (workspace, key_code) in [(f1, 0x7a), (f9, 0x65)] {
+            let switch = registration(&plan, &WorkerAction::SwitchWorkspace(workspace));
+            assert_eq!(switch.len(), 1);
+            assert_eq!(
+                (switch[0].key_code, switch[0].modifiers),
+                (key_code, OPTION_KEY)
+            );
+            let moves = registration(&plan, &WorkerAction::MoveFocused(workspace));
+            assert_eq!(
+                (moves[0].key_code, moves[0].modifiers),
+                (key_code, OPTION_KEY | SHIFT_KEY)
+            );
+        }
+        // `none` frees one, and the letter F is a different workspace.
+        let unbound = shortcuts(true, r#""alt+f1" = "none""#);
+        let plan = HotkeyPlan::from_layout(&enabled, &unbound, &layout()).unwrap();
+        assert!(registration(&plan, &WorkerAction::SwitchWorkspace(f1)).is_empty());
+        assert_eq!(
+            registration(&plan, &WorkerAction::SwitchWorkspace(f9)).len(),
+            1
+        );
+        assert!(action(&plan, "move window to workspace F1").is_some());
     }
 
     #[test]

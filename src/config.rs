@@ -545,7 +545,7 @@ impl Config {
     }
 
     /// Every workspace in listing order: `settings.workspace_order`, then the rest by number,
-    /// then A-Z. Only the order workspaces are listed in; identities and hotkeys don't change.
+    /// A-Z, then F1-F9. Only the order workspaces are listed in; identities and hotkeys don't change.
     pub fn ordered_workspaces(&self) -> impl Iterator<Item = WorkspaceId> + '_ {
         self.workspace_order
             .iter()
@@ -737,7 +737,7 @@ impl Config {
                 WindowDisposition::Route(workspace) => Some(workspace),
                 _ => None,
             }))
-            .filter(|workspace| workspace.letter().is_some())
+            .filter(|workspace| workspace.is_named())
     }
 }
 

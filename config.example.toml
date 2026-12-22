@@ -51,7 +51,7 @@ single_window_max_width = 0
 # 0 (the default) or 320 through 16384 points.
 single_window_max_height = 0
 # The order the Workspace HUD, the menu bar menu and three-finger swipes list workspaces in.
-# Listed workspaces come first; the rest follow as 1-10, then A-Z. It never enables a letter.
+# Listed workspaces come first; the rest follow as 1-10, A-Z, then F1-F9. It never enables a name.
 # workspace_order = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"]
 
 # Optional spacing in points, all 0 by default: inner (0-48) between tiled windows, and
@@ -105,8 +105,8 @@ action = "route"
 workspace = 2
 # windows = "all" routes every new Slack window here, not only the first one.
 
-# Named workspaces A-Z are opt-in. Configuring one registers Option+letter to
-# switch and Option+Shift+letter to move the focused window there.
+# Named workspaces A-Z and F1-F9 are opt-in. Configuring one registers Option+name to
+# switch and Option+Shift+name to move the focused window there.
 [[rules]]
 bundle_id = "ai.opencode.desktop"
 action = "route"

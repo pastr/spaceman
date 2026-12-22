@@ -738,20 +738,21 @@ fn per_display_workspaces_keep_unique_rune_keys_across_both_displays() {
         run.rec.tracks.len(),
         "every track path is unique"
     );
+    let second = |number| WorkspaceId::for_pool(1, number).unwrap().unique_key();
     for expected in [
-        "desk-1",
-        "desk-37",
-        "desk-empty-2",
-        "desk-empty-38",
-        "desk-badge-1",
-        "desk-badge-37",
-        "tile-1-1",
-        "tile-37-1",
-        "fs-hero-3",
-        "fs-hero-39",
+        "desk-1".to_owned(),
+        format!("desk-{}", second(1)),
+        "desk-empty-2".to_owned(),
+        format!("desk-empty-{}", second(2)),
+        "desk-badge-1".to_owned(),
+        format!("desk-badge-{}", second(1)),
+        "tile-1-1".to_owned(),
+        format!("tile-{}-1", second(1)),
+        "fs-hero-3".to_owned(),
+        format!("fs-hero-{}", second(3)),
     ] {
         assert!(
-            paths.iter().any(|path| path.ends_with(expected)),
+            paths.iter().any(|path| path.ends_with(&expected)),
             "missing expected unique element key {expected} in {paths:?}"
         );
     }

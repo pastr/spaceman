@@ -9,8 +9,8 @@ reports `Hotkeys unavailable`.
 | --- | --- |
 | `Option+1` … `Option+9`, `Option+0` | Switch to workspace 1 … 10 |
 | `Option+Shift+1` … `Option+Shift+0` | Move the focused window to workspace 1 … 10 without switching |
-| `Option+A` … `Option+Z` | Switch to that enabled named workspace |
-| `Option+Shift+A` … `Option+Shift+Z` | Move the focused window to that enabled named workspace |
+| `Option+A` … `Option+Z`, `Option+F1` … `Option+F9` | Switch to that enabled named workspace |
+| `Option+Shift+A` … `Option+Shift+Z`, `Option+Shift+F1` … `Option+Shift+F9` | Move the focused window to that enabled named workspace |
 | `Option+Tab` | Focus the previously focused workspace across displays |
 | `Option+Shift+Tab` | Move the focused workspace to the next display (left to right) |
 | Option-backtick / `+Shift` | Focus the next or previous window on the workspace (tiles, then floats, wrapping) |
@@ -62,7 +62,7 @@ the source display's previous workspace, parks the displaced target workspace, p
 Layout and focus, and persists the monitor assignment. When `per_display_workspaces = true`, it
 instead shows the matching numbered `1`–`10` workspace on the destination display and moves the
 source workspace's windows into it, joining any windows already there (a one-way move, not a swap);
-named workspaces `A`–`Z` keep the regular move.
+named workspaces (`A`–`Z`, `F1`–`F9`) keep the regular move.
 
 **Fullscreen Layout** (`Option+Shift+F`, indicated by a filled menu-bar glyph) gives every tiled
 window the full padded display area (centered within `single_window_max_width` and
@@ -233,7 +233,7 @@ links `~/.local/bin/spaceman`, and direct ZIP installs bundle
 | `spaceman ctl status` | Print `mode`, `busy`, `active_workspaces`, and `last_error` JSON |
 | `spaceman ctl debug` | Print title-free displays, tiles, floats, directional `targets`, and `parking_exempt` JSON |
 | `spaceman ctl settings` | Print agent-only Settings state JSON |
-| `spaceman ctl switch WORKSPACE\|next\|prev` | Switch to workspace `1`–`10` / enabled `A`–`Z` (repeats cycle tiles), or step along the display |
+| `spaceman ctl switch WORKSPACE\|next\|prev` | Switch to workspace `1`–`10` / enabled `A`–`Z`, `F1`–`F9` (repeats cycle tiles), or step along the display |
 | `spaceman ctl switch WORKSPACE WORKSPACE...` | Show each workspace on its own display and focus the first ([Workspace groups](configuration.md#shortcuts)) |
 | `spaceman ctl switch-target WORKSPACE [--window ID \| --slot ID]` | Switch to `WORKSPACE` and focus one exact window or slot without repeat cycling; with `per_display_workspaces = true`, `1`–`10` means the focused display's workspace, or the display whose workspace of that number holds the window or slot |
 | `spaceman ctl back-and-forth` | Focus the previously focused workspace (`Option+Tab`) |

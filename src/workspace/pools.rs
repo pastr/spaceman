@@ -37,7 +37,7 @@ impl Workspaces {
             if self
                 .displays
                 .lane(&DisplaySelector::Main)
-                .is_none_or(|ws| ws.pool() != Some(0) && ws.letter().is_none())
+                .is_none_or(|ws| ws.pool() != Some(0) && !ws.is_named())
             {
                 self.displays
                     .set_lane(DisplaySelector::Main, WorkspaceId::ONE);
@@ -48,7 +48,7 @@ impl Workspaces {
                 .filter(|(lane, ws)| {
                     **lane != DisplaySelector::Main
                         && (ws.pool() == Some(0)
-                            || (ws.letter().is_some()
+                            || (ws.is_named()
                                 && !self
                                     .displays
                                     .fronts()
@@ -86,7 +86,7 @@ impl Workspaces {
                     **selector != DisplaySelector::Main
                         && (!self.is_enabled(*ws)
                             || self.assignment(*ws) != *selector
-                            || (ws.letter().is_some()
+                            || (ws.is_named()
                                 && !self.displays.fronts().any(|(_, lane, _)| lane == *selector)))
                 })
                 .map(|(selector, _)| selector.clone())
@@ -126,7 +126,7 @@ impl Workspaces {
         let preserve_named = self
             .displays
             .lane(&selector)
-            .is_some_and(|ws| ws.letter().is_some())
+            .is_some_and(|ws| ws.is_named())
             && self.displays.fronts().any(|(_, lane, _)| lane == &selector);
         if !preserve_named
             && self
@@ -160,10 +160,7 @@ impl Workspaces {
         if moved_prev.is_some() {
             self.displays.remove_previous(from);
         }
-        let preserve_named = self
-            .displays
-            .lane(&to)
-            .is_some_and(|ws| ws.letter().is_some())
+        let preserve_named = self.displays.lane(&to).is_some_and(|ws| ws.is_named())
             && self.displays.fronts().any(|(_, lane, _)| lane == &to);
         if let Some(active) = self
             .displays
@@ -202,7 +199,7 @@ impl Workspaces {
             .lanes()
             .filter(|(selector, ws)| {
                 **selector != DisplaySelector::Main
-                    && ws.letter().is_some()
+                    && ws.is_named()
                     && !self
                         .displays
                         .fronts()
@@ -461,7 +458,7 @@ impl Workspaces {
                 .contains(&selector)
                 .then(|| self.displays.lane(&selector))
                 .flatten()
-                .filter(|ws| ws.letter().is_some());
+                .filter(|ws| ws.is_named());
             self.bind_pool_selector(pool, selector.clone());
             if let Some(named) = saved_named {
                 self.displays.set_lane(selector.clone(), named);

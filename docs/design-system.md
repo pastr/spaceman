@@ -149,7 +149,7 @@ pane changes or its setting is turned off. State lives in `Ui.sheet` (`Sheet` in
 | Chord | Keys `KEYS.gap` (3) apart, modifiers in macOS order (⌃ ⌥ ⇧ ⌘), then the key |
 | Tray | Recessed, `KEYS.tray_pad` (3) round the keys, so a tray is `row_h_compact` (28) tall |
 | Several chords | Trays joined by "or"; none: "Not set" |
-| Range | One key with the range as its legend ("1…9, 0", "A…Z"), never ten rows |
+| Range | One key with the range as its legend ("1…9, 0", "A…Z, F1…F9"), never ten rows |
 | Recorder | The tray is the button; listening shows a red dot, the modifiers held so far, then ⌫ (clear) and esc (cancel) |
 | Result | A check after a saved chord; a refusal names the shortcut already using it |
 

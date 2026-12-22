@@ -257,7 +257,7 @@ fn workspace_order_rejects_duplicate_and_unknown_workspaces() {
     );
     let unknown = Config::parse("version = 1\n[settings]\nworkspace_order = [\"AA\"]").unwrap_err();
     assert!(
-        unknown.contains("workspace must be 1 through 10 or A through Z"),
+        unknown.contains("workspace must be 1 through 10, A through Z, or F1 through F9"),
         "{unknown}"
     );
 }

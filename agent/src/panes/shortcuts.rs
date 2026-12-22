@@ -308,7 +308,11 @@ fn workspace_running_note(
                         workspaces::WorkspaceKind::Switch => running.modifier,
                         workspaces::WorkspaceKind::Move => running.modifier.with_shift(),
                     };
-                    format!("Still runs {}A…Z", mods.keycaps().concat())
+                    format!(
+                        "Still runs {}{}",
+                        mods.keycaps().concat(),
+                        workspaces::NAMED_KEYCAP
+                    )
                 } else {
                     "Not running yet".to_owned()
                 });
@@ -350,16 +354,7 @@ fn range_running_note(
         let in_saved_range = saved.defaults
             && saved_chords.len() == 1
             && saved_chords[0].modifiers == default_mods
-            && match (workspace.number(), workspace.letter()) {
-                (Some(number), _) => {
-                    saved_chords[0].key == spaceman::shortcuts::Key::Number(number)
-                }
-                (_, Some(letter)) => {
-                    saved_chords[0].key
-                        == spaceman::shortcuts::Key::Character(letter.to_ascii_lowercase())
-                }
-                _ => false,
-            };
+            && saved_chords[0].key == spaceman::shortcuts::workspace_key(workspace);
         if !in_saved_range {
             continue;
         }

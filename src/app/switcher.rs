@@ -139,7 +139,7 @@ pub struct UiSwitcherDisplay {
     pub id: String,
     pub visible: Option<WorkspaceId>,
     pub portrait: bool,
-    /// Listing order (`settings.workspace_order`, then 1-10 and A-Z) for the Workspace HUD.
+    /// Listing order (`settings.workspace_order`, then 1-10, A-Z and F1-F9) for the Workspace HUD.
     pub order: Vec<WorkspaceId>,
     pub workspaces: Vec<UiSwitcherWorkspace>,
 }

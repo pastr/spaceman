@@ -107,7 +107,7 @@ eligible windows tile.
   pop-out window, non-resizable window, or built-in floating utility (see
   [Compatibility](compatibility.md)). A window that refuses or resets its tile size moves to its
   tile's origin and keeps its own size there; `Option+Shift+Space` still floats it temporarily.
-- `route`: assigns a newly opened window to workspace `1`–`10` or named workspace `A`–`Z`. By
+- `route`: assigns a newly opened window to workspace `1`–`10` or named workspace `A`–`Z`, `F1`–`F9`. By
   default (`windows = "first"`), a bundle-only `route` rule routes the app's first tiled window (a
   startup splash that floats from the start does not consume it, while manually or rule-floating an
   already-routed tile still counts) and leaves secondary windows on the active workspace. Title
@@ -370,13 +370,13 @@ By default, workspaces `1`–`5` use `main` and `6`–`10` use `secondary`. Sett
 `settings.per_display_workspaces = true` (Settings › Workspaces › `Separate workspaces per display`)
 gives each connected display its own independent workspaces `1`–`10`: shortcuts, `route` rules, and
 `ctl switch`/`switch-target` target `1`–`10` on the focused display (ignoring any
-`[[workspaces]] monitor` setting on `1`–`10`, while named workspaces `A`–`Z` keep their `monitor`
+`[[workspaces]] monitor` setting on `1`–`10`, while named workspaces keep their `monitor`
 assignments), `Option+Shift+Tab` moves a workspace's windows to the matching number on the next
 display, and unplugging an external display rehomes its windows onto the main display's `1`–`10`.
 `ctl switch-target N --window ID` (or `--slot ID`) shows workspace `N` of whichever display holds
 that window.
 
-When `per_display_workspaces = false` (and for named workspaces `A`–`Z`), `[[workspaces]] monitor`
+When `per_display_workspaces = false` (and for named workspaces), `[[workspaces]] monitor`
 accepts `"main"`, `"secondary"` (first non-main display), or an exact display UUID or name from
 `spaceman displays` (prefer UUIDs when two displays share a name). Missing displays fall back to
 `main` and reclaim their workspace lane on reconnect; Settings › Workspaces preserves unplugged UUID
@@ -403,14 +403,16 @@ siblings arrive (even out of order), floating apps leave no empty tile holes, an
 expire cleanly after 15 s without ever writing placeholders to `workspace-state.json` or
 `parked-windows.json`.
 
-Named workspaces `A`–`Z` are opt-in (enabled when referenced by a `route` rule or `[[workspaces]]`
+Named workspaces `A`–`Z` and `F1`–`F9` are opt-in (enabled when referenced by a `route` rule or `[[workspaces]]`
 entry, defaulting to `main`, and retained while persisted state still references them). Enabled
-letters register `Option+<letter>` and `Option+Shift+<letter>`, taking precedence over overlapping
-built-in letter chords.
+names register `Option+<name>` and `Option+Shift+<name>`, with letters taking precedence over
+overlapping built-in letter chords. `"F"` is the letter and `"F1"` the function key. On keyboards whose
+top row controls brightness and volume, hold `fn` for `F1`–`F9` or turn on `Use F1, F2, etc. keys as
+standard function keys` in System Settings › Keyboard.
 
 `settings.workspace_order` (edited directly in `config.toml`) sets the listing order for the
-Workspace HUD, menu-bar menu, and trackpad swipes; unlisted workspaces follow in `1`–`10`, `A`–`Z`
-order, and listing a letter never enables it:
+Workspace HUD, menu-bar menu, and trackpad swipes; unlisted workspaces follow in `1`–`10`, `A`–`Z`,
+`F1`–`F9` order, and listing a named workspace never enables it:
 
 ```toml
 [settings]
@@ -427,7 +429,7 @@ and `control.sock` in isolated tests, and `SPACEMAN_MANAGED_DISPLAY` (`main`, `s
 
 Rule, workspace, shortcut, gap, swipe, HUD, menu-bar, layout, and Lab edits reload automatically
 (Settings › Layout retiles immediately; external file edits apply on the next retile; `update_channel`
-applies on the next update check). Newly enabled named workspace letters (`A`–`Z`) register their
+applies on the next update check). Newly enabled named workspaces (`A`–`Z`, `F1`–`F9`) register their
 built-in shortcuts on the next app start (`spaceman ctl pause`, confirm `paused`, `spaceman ctl
 quit`, then `open /Applications/Spaceman.app`; `spaceman ctl restart` restores windows and exits
 without relaunching by itself).

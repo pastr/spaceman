@@ -39,7 +39,7 @@ This file is the engineering contract for Spaceman. `README.md` and `docs/` desc
 - Incomplete or timed-out observations never prove absence. Ambiguous native-tab evidence holds bindings during its
   bounded settle window; only repeated complete observations retire unresolved bindings.
 - One accepted observation produces one coherent model revision; native writes converge toward it.
-- Rules are ordered and first-match. Named workspaces A-Z share the same workspace identity and route schema as
+- Rules are ordered and first-match. Named workspaces A-Z and F1-F9 share the same workspace identity and route schema as
   numbered workspaces 1-10; do not introduce an orthogonal app-space schema.
 - Automatic tiling starts when Accessibility permission and hotkeys are available; never document an unconditional
   paused startup.

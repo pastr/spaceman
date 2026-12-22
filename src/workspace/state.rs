@@ -100,7 +100,10 @@ impl WorkspaceState {
             || self.fullscreen_layout.len() > WorkspaceId::COUNT
             || self.maximized.len() > WorkspaceId::COUNT
         {
-            return Err("workspace state contains more than 36 workspaces".into());
+            return Err(format!(
+                "workspace state contains more than {} workspaces",
+                WorkspaceId::COUNT
+            ));
         }
         validate_workspace_lists(
             "workspace",
@@ -192,11 +195,11 @@ impl WorkspaceState {
             .chain(&self.previous)
             .map(|(_, workspace)| *workspace)
             .chain(self.floating.iter().map(|(_, workspace)| *workspace))
-            .filter(|workspace| workspace.letter().is_some())
+            .filter(|workspace| workspace.is_named())
             .collect::<HashSet<_>>();
         for (index, slots) in self.slots.iter().enumerate() {
             let workspace = WorkspaceId::from_index(index);
-            if workspace.letter().is_some() && !slots.is_empty() {
+            if workspace.is_named() && !slots.is_empty() {
                 used.insert(workspace);
             }
         }
