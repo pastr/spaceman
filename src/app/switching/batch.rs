@@ -21,8 +21,8 @@ pub(in crate::app) enum BatchStop {
 /// What a batch did. `done` are the windows a rollback must undo, `gone` the
 /// ones that closed meanwhile, `unreachable` the parked windows a restore
 /// skipped because Accessibility cannot reach them while the window server
-/// still lists them (#844). Only floats get past the switch's layout that
-/// way; a tile among them still blocks it.
+/// still lists them (#844). The switch goes ahead without them, unless they
+/// are tiles and it has no other window to show.
 #[derive(Debug, Default)]
 pub(in crate::app) struct Batch {
     pub(in crate::app) done: Vec<crate::PhysicalWindowId>,
@@ -38,8 +38,8 @@ impl<B: WorkspaceBackend> WorkspaceRuntime<B> {
     /// `done` lists every window whose restore was attempted, except those in
     /// `gone` or `unreachable`: a parked window Accessibility reports gone while the
     /// window server still lists it keeps its recovery frame (#328) and is not
-    /// a reason to stop (#844). A float then no longer blocks its workspace and
-    /// restores once it is reachable; a tile still fails the switch's layout.
+    /// a reason to stop (#844). It then no longer blocks the other windows of its
+    /// workspace, and restores once it is reachable.
     pub(in crate::app) fn restore_incoming(
         &mut self,
         incoming: &[crate::PhysicalWindowId],

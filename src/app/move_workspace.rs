@@ -236,7 +236,7 @@ impl<B: WorkspaceBackend> WorkspaceRuntime<B> {
         let mut failed = 0;
         if let Some(replacement) = source_replacement {
             let source_layout = self.layout_workspace(replacement, source_output, cancelled);
-            if cancelled.load(Ordering::Acquire) || source_layout.blocked {
+            if cancelled.load(Ordering::Acquire) || source_layout.blocked() {
                 self.rollback_move_workspace(MoveRollback {
                     moved_ws,
                     moved_relocated: false,
@@ -270,7 +270,7 @@ impl<B: WorkspaceBackend> WorkspaceRuntime<B> {
         // Phase 2: lay out moved_ws on the target display (beneath any
         // displaced workspace) and relocate its on-screen floating windows.
         let moved_layout = self.layout_workspace(moved_ws, target_output, cancelled);
-        if cancelled.load(Ordering::Acquire) || moved_layout.blocked {
+        if cancelled.load(Ordering::Acquire) || moved_layout.blocked() {
             self.rollback_move_workspace(MoveRollback {
                 moved_ws,
                 moved_relocated: true,

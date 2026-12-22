@@ -371,8 +371,165 @@ fn leaving_a_workspace_with_an_unreachable_parked_float_keeps_it_there() {
     }
 }
 
-/// #844: an unreachable parked *tile* still has to be laid out, so the switch
-/// to its workspace rolls back as before; it keeps its recovery frame and its
+/// Workspace 2 holds one parked tile that restores and `stuck`, a parked tile
+/// its app closed (or left on another macOS desktop) while it was hidden: the
+/// window server still lists it and Accessibility cannot reach it. Both apps
+/// answer Accessibility; `stuck`'s lists no window.
+fn with_a_stuck_tile() -> (Switch, crate::PhysicalWindowId, crate::Rect) {
+    let mut fixture = fixture(1, 1);
+    let stuck = crate::PhysicalWindowId {
+        app: AppInstanceId {
+            pid: 7,
+            launched_at: 7,
+        },
+        window_id: 70,
+    };
+    let normal = frame(200);
+    let runtime = &mut fixture.runtime;
+    runtime
+        .backend
+        .server_frames
+        .insert(stuck.clone(), main_parked_frame(normal));
+    runtime.backend.unreachable.insert(stuck.clone());
+    assert!(runtime.mark_parked(stuck.clone(), normal));
+    bind(runtime, target(), &stuck);
+    let shown =
+        [&fixture.outgoing[0], &fixture.incoming[0]].map(|window| (window.clone(), frame(40)));
+    let mut observation = observation_for_windows("com.example.Test", &shown[0].0, &shown);
+    observation
+        .applications
+        .push(crate::AppObservation::Complete {
+            app: crate::ObservedApplication {
+                id: stuck.app.clone(),
+                bundle_id: "com.example.Closed".into(),
+            },
+            focused: None,
+            windows: Vec::new(),
+        });
+    runtime.backend.observation = Some(observation);
+    (fixture, stuck, normal)
+}
+
+/// A closed tile its workspace kept used to roll back every switch there, so
+/// the windows beside it could not be reached at all. They show now, and the
+/// tile keeps its recovery frame in case it is only on another desktop (#328).
+#[test]
+fn an_unreachable_parked_tile_does_not_hide_the_windows_beside_it() {
+    let (
+        Switch {
+            mut runtime,
+            outgoing,
+            incoming,
+        },
+        stuck,
+        normal,
+    ) = with_a_stuck_tile();
+    let cancelled = AtomicBool::new(false);
+
+    runtime.switch(target(), outputs(), &cancelled).unwrap();
+
+    assert_eq!(
+        runtime.workspaces.active_for(&DisplaySelector::Main),
+        Some(target())
+    );
+    assert!(!runtime.parked.contains_key(&incoming[0]));
+    assert!(runtime.parked.contains_key(&outgoing[0]));
+    assert_eq!(runtime.parked.get(&stuck), Some(&normal));
+    assert_eq!(runtime.backend.persisted.get(&stuck), Some(&normal));
+    assert_eq!(runtime.backend.focused, Some(incoming[0].clone()));
+
+    // Leaving and coming back works too.
+    runtime
+        .switch(WorkspaceId::ONE, outputs(), &cancelled)
+        .unwrap();
+    runtime.switch(target(), outputs(), &cancelled).unwrap();
+    assert!(!runtime.parked.contains_key(&incoming[0]));
+    assert_eq!(runtime.parked.get(&stuck), Some(&normal));
+}
+
+/// Once its workspace shows, observation settles the tile like any other its
+/// app stops listing: the tile beside it takes the whole display, cycles keep
+/// running, and the recovery frame still waits for the window.
+#[test]
+fn a_tile_beside_an_unreachable_one_fills_the_display_once_that_settles() {
+    let (
+        Switch {
+            mut runtime,
+            incoming,
+            ..
+        },
+        stuck,
+        normal,
+    ) = with_a_stuck_tile();
+    let cancelled = AtomicBool::new(false);
+    runtime.switch(target(), outputs(), &cancelled).unwrap();
+
+    for _ in 0..8 {
+        runtime.cycle(outputs(), &cancelled).unwrap();
+        runtime.backend.advance(Duration::from_secs(1));
+    }
+
+    assert_eq!(
+        runtime.workspaces.active_for(&DisplaySelector::Main),
+        Some(target())
+    );
+    assert_eq!(
+        runtime.backend.frames[&incoming[0]],
+        outputs().main().frame,
+        "no empty tile is left beside it"
+    );
+    assert_eq!(runtime.parked.get(&stuck), Some(&normal));
+    assert_eq!(runtime.backend.persisted.get(&stuck), Some(&normal));
+}
+
+/// The tile was on another macOS desktop after all: once that desktop shows and
+/// Accessibility reaches it, it comes back on screen and into a workspace.
+#[test]
+fn a_skipped_tile_returns_when_accessibility_reaches_it_again() {
+    let (Switch { mut runtime, .. }, stuck, normal) = with_a_stuck_tile();
+    let cancelled = AtomicBool::new(false);
+    runtime.switch(target(), outputs(), &cancelled).unwrap();
+    for _ in 0..8 {
+        runtime.cycle(outputs(), &cancelled).unwrap();
+        runtime.backend.advance(Duration::from_secs(1));
+    }
+    assert!(runtime.parked.contains_key(&stuck));
+
+    let parked_at = main_parked_frame(normal);
+    runtime.backend.unreachable.clear();
+    runtime.backend.frames.insert(stuck.clone(), parked_at);
+    let observation = runtime.backend.observation.as_mut().unwrap();
+    for app in &mut observation.applications {
+        if let crate::AppObservation::Complete { app, windows, .. } = app
+            && app.id == stuck.app
+        {
+            windows.push(crate::ObservedWindow {
+                id: stuck.clone(),
+                frame: parked_at,
+                resizable: true,
+                title: None,
+                document: None,
+            });
+        }
+    }
+    for _ in 0..4 {
+        runtime.cycle(outputs(), &cancelled).unwrap();
+        runtime.backend.advance(Duration::from_secs(1));
+    }
+
+    assert!(!runtime.parked.contains_key(&stuck));
+    let owner = runtime.workspaces.workspace_of(&stuck);
+    assert_eq!(owner, Some(target()));
+    assert!(
+        outputs()
+            .main()
+            .frame
+            .contains_center(runtime.backend.frames[&stuck])
+    );
+}
+
+/// #844: with nothing else to show, an unreachable parked *tile* still rolls
+/// the switch to its workspace back; it keeps its recovery frame and its
 /// workspace, and the workspace that was showing stays.
 #[test]
 fn an_unreachable_parked_tile_still_rolls_its_switch_back() {
