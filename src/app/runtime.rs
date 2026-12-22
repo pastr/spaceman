@@ -139,7 +139,7 @@ impl WorkspaceRuntime<MacWorkspaceBackend> {
 impl<B: WorkspaceBackend> WorkspaceRuntime<B> {
     /// Rules apply to windows from now on; named workspaces and display assignments update.
     /// New named workspaces get their hotkeys at the next restart.
-    pub(super) fn replace_config(&mut self, config: Config) {
+    pub(super) fn replace_config(&mut self, mut config: Config) {
         if config.spacing() != self.config.spacing() {
             self.exact_spacing_workspaces
                 .extend(WorkspaceId::all_slots());
@@ -149,6 +149,8 @@ impl<B: WorkspaceBackend> WorkspaceRuntime<B> {
         // (#423). Only a workspace a display shows qualifies: a hidden one
         // that is still its own selector's last workspace stays hidden (#542).
         let known = self.displays.known_outputs().cloned();
+        let connected = known.as_ref().map(macos::DisplayOutputs::connected);
+        config.resume_profile(&self.config, connected.as_deref());
         if !config.per_display_workspaces() && self.workspaces.is_per_display() {
             let named: HashSet<_> = config.named_workspaces().collect();
             self.workspaces

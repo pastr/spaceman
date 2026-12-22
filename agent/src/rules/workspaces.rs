@@ -59,7 +59,8 @@ impl Doc {
         }
     }
 
-    /// Named workspaces (`A`–`Z`, `F1`–`F9`) enabled by `[[rules]]` or `[[workspaces]]` in this file.
+    /// Named workspaces (`A`–`Z`, `F1`–`F9`) enabled by `[[rules]]` `[[workspaces]]` or
+    /// `[[profiles]]` in this file.
     pub fn named_workspaces(&self) -> Vec<WorkspaceId> {
         self.workspaces_with_referenced(std::iter::empty())
             .into_iter()
@@ -67,7 +68,8 @@ impl Doc {
             .collect()
     }
 
-    /// `defaults`, followed by any other workspaces referenced in `[[rules]]` or `[[workspaces]]`.
+    /// `defaults`, followed by any other workspaces referenced in `[[rules]]`,
+    /// `[[workspaces]]` or `[[profiles]]`.
     pub fn workspaces_with_referenced(
         &self,
         defaults: impl IntoIterator<Item = WorkspaceId>,
@@ -83,6 +85,7 @@ impl Doc {
             .chain(WorkspaceId::all().filter(|workspace| {
                 self.monitor(*workspace).is_some() || self.launch(*workspace).is_some()
             }))
+            .chain(self.profile_workspaces())
             .collect();
         extra.sort();
         for workspace in extra {
@@ -91,6 +94,29 @@ impl Doc {
             }
         }
         out
+    }
+
+    /// Workspaces any `[[profiles]]` entry puts on a display.
+    fn profile_workspaces(&self) -> Vec<WorkspaceId> {
+        let profiles: Vec<&dyn TableLike> = match self.doc.get("profiles") {
+            Some(Item::ArrayOfTables(tables)) => {
+                tables.iter().map(|table| table as &dyn TableLike).collect()
+            }
+            Some(Item::Value(Value::Array(entries))) => entries
+                .iter()
+                .filter_map(Value::as_inline_table)
+                .map(|table| table as &dyn TableLike)
+                .collect(),
+            _ => Vec::new(),
+        };
+        profiles
+            .into_iter()
+            .filter_map(|profile| profile.get("monitors")?.as_table_like())
+            .flat_map(|monitors| monitors.iter())
+            .filter_map(|(_, listed)| listed.as_array())
+            .flatten()
+            .filter_map(|value| super::workspace(&Item::Value(value.clone())))
+            .collect()
     }
 
     fn has_workspace_route(&self, workspace: WorkspaceId) -> bool {

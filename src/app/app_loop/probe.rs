@@ -5,7 +5,7 @@ use std::{
 };
 
 use crate::{
-    config::{Config, LabsConfig, MenuBarIcon},
+    config::{Config, DisplayProfile, LabsConfig, MenuBarIcon},
     login_item,
     shortcuts::Shortcuts,
     swipe::{Fingers, SwipeThreshold},
@@ -23,6 +23,7 @@ const LOGIN_STATUS_TTL: Duration = Duration::from_secs(30);
 pub(in crate::app) struct RuntimeSettingsSnapshot {
     pub(in crate::app) hud: bool,
     pub(in crate::app) shortcuts: Shortcuts,
+    pub(in crate::app) profiles: Vec<DisplayProfile>,
     pub(in crate::app) trackpad_swipe: bool,
     pub(in crate::app) swipe_fingers: Fingers,
     pub(in crate::app) swipe_threshold: SwipeThreshold,
@@ -37,6 +38,7 @@ impl RuntimeSettingsSnapshot {
         Self {
             hud: config.hud(),
             shortcuts: config.shortcuts().clone(),
+            profiles: config.profiles().to_vec(),
             trackpad_swipe: config.trackpad_swipe(),
             swipe_fingers: config.swipe_fingers(),
             swipe_threshold: config.trackpad_swipe_threshold(),
@@ -413,6 +415,7 @@ mod tests {
         RuntimeSettingsSnapshot {
             hud,
             shortcuts: Shortcuts::default(),
+            profiles: Vec::new(),
             trackpad_swipe: true,
             swipe_fingers: Fingers::Three,
             swipe_threshold: if hud {

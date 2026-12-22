@@ -74,7 +74,7 @@ impl MainThreadAgent {
     fn apply_settings(&mut self, settings: RuntimeSettingsSnapshot) {
         self.hud = settings.hud;
         status_item::set_hud(settings.hud);
-        self.apply_shortcuts(settings.shortcuts);
+        self.apply_profiles(settings.shortcuts, settings.profiles);
         self.trackpad_swipe = settings.trackpad_swipe;
         self.swipe_fingers = settings.swipe_fingers;
         self.set_swipe_threshold(settings.swipe_threshold);
@@ -229,6 +229,7 @@ impl MainThreadAgent {
                     .filter(|workspace| workspace.is_named())
                     .collect(),
             ),
+            display_profile: self.profiles.profile().cloned(),
             undo_ack: self.setup.undo_ack(),
         }
     }

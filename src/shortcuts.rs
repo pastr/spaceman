@@ -76,6 +76,22 @@ impl Shortcuts {
             || meaning(self) != meaning(other)
     }
 
+    /// Automatic tiling needs at least one shortcut, so an empty keymap is a config error
+    /// rather than a silently paused agent.
+    pub(crate) fn require_a_command(&self) -> Result<(), String> {
+        if !self.defaults
+            && self
+                .bindings
+                .iter()
+                .all(|binding| binding.command.is_none())
+        {
+            return Err(
+                "shortcuts.defaults = false needs at least one binding with a command".into(),
+            );
+        }
+        Ok(())
+    }
+
     /// The command a binding gives `chord`: `Some(None)` when it is unbound with `none`.
     #[must_use]
     pub fn binding(&self, chord: Chord) -> Option<Option<&Command>> {
@@ -423,39 +439,39 @@ impl RawShortcuts {
             Some(source) => parse_modifier(source).map_err(|error| format!("shortcuts.{error}"))?,
             None => Modifiers::OPTION,
         };
-        let mut bindings: Vec<Binding> = Vec::with_capacity(self.bindings.len());
-        for (chord_source, command_source) in self.bindings {
-            let chord = parse_chord(&chord_source)
-                .map_err(|error| format!("shortcut {chord_source:?}: {error}"))?;
-            if let Some(existing) = bindings.iter().find(|binding| binding.chord == chord) {
-                return Err(format!(
-                    "shortcuts {:?} and {chord_source:?} are the same chord",
-                    existing.source
-                ));
-            }
-            let command = parse_command(&command_source)
-                .map_err(|error| format!("shortcut {chord_source:?}: {error}"))?;
-            bindings.push(Binding {
-                chord,
-                command,
-                source: chord_source,
-            });
-        }
-        // Automatic tiling needs at least one shortcut, so an empty keymap is a config error
-        // rather than a silently paused agent.
-        if !self.defaults && bindings.iter().all(|binding| binding.command.is_none()) {
-            return Err(
-                "shortcuts.defaults = false needs at least one binding with a command".into(),
-            );
-        }
-        Ok(Shortcuts {
+        let shortcuts = Shortcuts {
             defaults: self.defaults,
             modifier,
             option_click_keep_visible: self.option_click_keep_visible,
-            bindings,
+            bindings: parse_bindings(self.bindings)?,
             scratchpad: false,
-        })
+        };
+        shortcuts.require_a_command()?;
+        Ok(shortcuts)
     }
+}
+
+/// A table of chords and commands, in chord order as written.
+pub(crate) fn parse_bindings(table: BTreeMap<String, String>) -> Result<Vec<Binding>, String> {
+    let mut bindings: Vec<Binding> = Vec::with_capacity(table.len());
+    for (chord_source, command_source) in table {
+        let chord = parse_chord(&chord_source)
+            .map_err(|error| format!("shortcut {chord_source:?}: {error}"))?;
+        if let Some(existing) = bindings.iter().find(|binding| binding.chord == chord) {
+            return Err(format!(
+                "shortcuts {:?} and {chord_source:?} are the same chord",
+                existing.source
+            ));
+        }
+        let command = parse_command(&command_source)
+            .map_err(|error| format!("shortcut {chord_source:?}: {error}"))?;
+        bindings.push(Binding {
+            chord,
+            command,
+            source: chord_source,
+        });
+    }
+    Ok(bindings)
 }
 
 /// What the key `key` names types with Shift held on the active keyboard layout: `+` for `=`

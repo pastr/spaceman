@@ -1,4 +1,5 @@
 mod launch;
+mod profiles;
 
 use crate::{AppInstanceId, PhysicalWindowId, Rect};
 

@@ -141,6 +141,18 @@ pub fn find(id: &str) -> Option<&'static Action> {
     all().find(|action| action.id == id)
 }
 
+fn find_command(command: &Command) -> Option<&'static Action> {
+    all().find(|action| action.parsed().as_ref() == Some(command))
+}
+
+/// What Settings calls `command`: its row's title, or its description.
+pub fn command_title(command: &Command) -> String {
+    find_command(command).map_or_else(
+        || sentence(&command.description()),
+        |action| action.title.to_owned(),
+    )
+}
+
 /// What `chord` runs now: a shortcut in the catalog, or another command by its name.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Occupant {
@@ -173,14 +185,10 @@ pub fn occupant(
 ) -> Option<Occupant> {
     if let Some(bound) = shortcuts.binding(chord) {
         let command = bound?;
-        return Some(
-            all()
-                .find(|action| action.parsed().as_ref() == Some(command))
-                .map_or_else(
-                    || Occupant::Other(sentence(&command.description())),
-                    Occupant::Action,
-                ),
-        );
+        return Some(find_command(command).map_or_else(
+            || Occupant::Other(sentence(&command.description())),
+            Occupant::Action,
+        ));
     }
     if shortcuts.scratchpad
         && chord.key == Key::Character('\\')

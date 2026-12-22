@@ -59,7 +59,8 @@ entry in an app's own popup menu (such as Chrome's profile menu) that focuses on
 a hidden workspace still switches there.
 `Option+Shift+Tab` (`ctl move-workspace`) moves the focused workspace to another display, promotes
 the source display's previous workspace, parks the displaced target workspace, preserves Fullscreen
-Layout and focus, and persists the monitor assignment. When `per_display_workspaces = true`, it
+Layout and focus, and persists the monitor assignment (unless the active
+[display profile](configuration.md#display-profiles) places that workspace). When `per_display_workspaces = true`, it
 instead shows the matching numbered `1`–`10` workspace on the destination display and moves the
 source workspace's windows into it, joining any windows already there (a one-way move, not a swap);
 named workspaces (`A`–`Z`, `F1`–`F9`) keep the regular move.
@@ -230,7 +231,7 @@ links `~/.local/bin/spaceman`, and direct ZIP installs bundle
 
 | Command | Action |
 | --- | --- |
-| `spaceman ctl status` | Print `mode`, `busy`, `active_workspaces`, and `last_error` JSON |
+| `spaceman ctl status` | Print `mode`, `busy`, `active_workspaces`, `display_profile`, and `last_error` JSON |
 | `spaceman ctl debug` | Print title-free displays, tiles, floats, directional `targets`, and `parking_exempt` JSON |
 | `spaceman ctl settings` | Print agent-only Settings state JSON |
 | `spaceman ctl switch WORKSPACE\|next\|prev` | Switch to workspace `1`–`10` / enabled `A`–`Z`, `F1`–`F9` (repeats cycle tiles), or step along the display |

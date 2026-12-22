@@ -409,10 +409,13 @@ impl<B: WorkspaceBackend> WorkspaceRuntime<B> {
         }
 
         // Phase 4: persist the assignment in config.toml before committing
-        // in-memory state so a config save failure rolls back cleanly.
-        if let Err(error) = self
-            .backend
-            .persist_workspace_monitor(moved_ws, &target_selector)
+        // in-memory state so a config save failure rolls back cleanly. A
+        // workspace the active display profile places moves for now only: saving
+        // it to `[[workspaces]]` would change the desks without that profile.
+        if !self.config.profile_places(moved_ws)
+            && let Err(error) = self
+                .backend
+                .persist_workspace_monitor(moved_ws, &target_selector)
         {
             log_event!(
                 "move-workspace rollback: could not persist config for workspace {}: {}",

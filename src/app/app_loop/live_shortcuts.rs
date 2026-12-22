@@ -24,9 +24,9 @@ impl MainThreadAgent {
         }
     }
 
-    /// Applies a `[shortcuts]` table read from `config.toml`, on a Settings save or a hand edit.
-    /// A table that can't be registered leaves the previous hotkeys working and says why.
-    pub fn apply_shortcuts(&mut self, shortcuts: Shortcuts) {
+    /// Runs `shortcuts` in place of the current table. One that can't be registered leaves the
+    /// previous hotkeys working and says why.
+    pub(super) fn run_shortcuts(&mut self, shortcuts: Shortcuts) {
         let upkeep = self.input.set_shortcuts(shortcuts);
         self.sync_option_click_guard();
         self.upkeep(upkeep);

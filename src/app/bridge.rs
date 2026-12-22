@@ -354,6 +354,9 @@ pub struct UiAgentSnapshot {
     /// The named workspaces this session registers shortcuts for, fixed when it started; `None`
     /// when unknown. A workspace enabled by a later config edit gets its shortcuts on next start.
     pub shortcut_workspaces: Option<Vec<WorkspaceId>>,
+    /// The `[[profiles]]` entry that matches the connected displays, whose bindings run in place
+    /// of the saved `[shortcuts]` on the same chords.
+    pub display_profile: Option<crate::config::DisplayProfile>,
     /// Monotonic count of `UiAction::UndoArrangement` actions processed by `MainThreadAgent`.
     /// Lets the setup tour drop strictly pre-Undo `automatic: true` snapshots without losing
     /// acknowledgements to `UiBridge` snapshot deduplication or coalescing.
@@ -823,6 +826,7 @@ mod tests {
             secure_input: None,
             running_shortcuts: None,
             shortcut_workspaces: None,
+            display_profile: None,
             undo_ack: 0,
         };
         bridge.publish(initial.clone(), false);
@@ -1029,6 +1033,7 @@ mod tests {
             secure_input: None,
             running_shortcuts: None,
             shortcut_workspaces: None,
+            display_profile: None,
             undo_ack: 0,
         };
         let value = snapshot.to_settings_json();

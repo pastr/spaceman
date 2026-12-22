@@ -647,3 +647,24 @@ fn config_gets_sets_resets_and_validates_trackpad_swipe_threshold() {
     let help = temp.run(&["config", "--help"]).stdout.unwrap();
     assert!(help.contains("trackpad_swipe_threshold"), "{help}");
 }
+
+#[test]
+fn config_commands_show_and_preserve_display_profiles() {
+    let temp = TempConfig::new("display-profiles");
+    let profiles = "# At the desk.\n[[profiles]]\nname = \"desk\"\ndisplays = [\"Dell A\"] # left\n\n[profiles.bindings]\n\"alt+5\" = \"switch 5 6\"\n\n[[profiles]]\nname = \"laptop\"\ndisplays = 1\n\n[profiles.monitors]\nmain = [6, \"F1\"] # all here\n";
+    temp.write(&format!("version = 1\n\n{profiles}"));
+
+    let set = temp.run(&["config", "set", "gaps.inner", "8"]);
+    assert_eq!(set.exit_code, 0, "stderr: {:?}", set.stderr);
+    assert!(temp.read().contains(profiles), "{}", temp.read());
+
+    let shown = temp.run(&["config", "show"]).stdout.unwrap();
+    assert_eq!(Config::parse(&shown).unwrap().profiles().len(), 2);
+    let json = temp.run(&["config", "show", "--json"]).stdout.unwrap();
+    let json: serde_json::Value = serde_json::from_str(&json).unwrap();
+    assert_eq!(json["profiles"][0]["displays"][0], "Dell A");
+    assert_eq!(json["profiles"][1]["displays"], 1);
+    assert_eq!(json["profiles"][1]["monitors"]["main"][1], "F1");
+    let listed = temp.run(&["workspaces", "list"]).stdout.unwrap();
+    assert!(listed.contains("F1 "), "{listed}");
+}

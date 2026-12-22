@@ -7,6 +7,7 @@ mod disposition;
 mod labs;
 mod launch;
 mod paths;
+mod profiles;
 pub mod toml_comments;
 mod write;
 pub use choices::{
@@ -25,6 +26,7 @@ pub use paths::{
     clear_paused_after_skip_at, config_path, load_path, managed_display_env, modified, now,
     paused_after_skip, paused_after_skip_at, record_paused_after_skip, record_paused_after_skip_at,
 };
+pub use profiles::{ConnectedDisplay, DisplayProfile, ProfileDisplays, active_profile};
 pub use write::{
     ConfigLock, lock_config, resolve_write_target, save_workspace_monitor_at, write_config_atomic,
 };
@@ -86,6 +88,9 @@ pub struct Config {
     workspace_launches: Vec<(WorkspaceId, Vec<String>)>,
     workspace_order: Vec<WorkspaceId>,
     shortcuts: Shortcuts,
+    profiles: Vec<DisplayProfile>,
+    /// The matching profile's workspace displays, over `workspace_monitors`.
+    active_monitors: Option<profiles::ActiveMonitors>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -133,6 +138,8 @@ struct RawConfig {
     workspaces: Vec<RawWorkspace>,
     #[serde(default)]
     shortcuts: RawShortcuts,
+    #[serde(default)]
+    profiles: Vec<profiles::RawProfile>,
 }
 
 #[derive(Deserialize)]
@@ -412,6 +419,7 @@ impl Config {
         }
         let mut shortcuts = raw.shortcuts.parse()?;
         shortcuts.scratchpad = raw.labs.scratchpad;
+        let profiles = profiles::parse(raw.profiles, &shortcuts)?;
         Ok(Self {
             settings: AppSettings {
                 hud: raw.settings.hud,
@@ -436,6 +444,8 @@ impl Config {
             workspace_launches,
             workspace_order: raw.settings.workspace_order,
             shortcuts,
+            profiles,
+            active_monitors: None,
         })
     }
 
@@ -443,6 +453,13 @@ impl Config {
     #[must_use]
     pub const fn shortcuts(&self) -> &Shortcuts {
         &self.shortcuts
+    }
+
+    /// `[[profiles]]`, in order: bindings laid over [`Self::shortcuts`], and workspace displays
+    /// over `[[workspaces]]`, while the displays each one names are connected.
+    #[must_use]
+    pub fn profiles(&self) -> &[DisplayProfile] {
+        &self.profiles
     }
 
     /// The `[labs]` switches: experimental features, all off by default.
@@ -634,6 +651,13 @@ impl Config {
     /// connected display showing it, so it stays in front when only its
     /// selector changes.
     pub(crate) fn workspace_monitor_or_default(&self, workspace: WorkspaceId) -> DisplaySelector {
+        let in_profile = self
+            .active_monitors
+            .as_ref()
+            .and_then(|active| active.get(workspace));
+        if let Some(selector) = in_profile {
+            return selector.clone();
+        }
         self.workspace_monitors
             .iter()
             .find(|(id, _)| *id == workspace)
@@ -692,6 +716,10 @@ impl Config {
     }
 
     pub fn set_workspace_monitor(&mut self, workspace: WorkspaceId, selector: DisplaySelector) {
+        if self.profile_places(workspace) {
+            self.move_in_profile(workspace, selector);
+            return;
+        }
         let should_clear = selector == Workspaces::default_assignment(workspace)
             && (workspace.number().is_some()
                 || self.has_workspace_route(workspace)
@@ -737,6 +765,13 @@ impl Config {
                 WindowDisposition::Route(workspace) => Some(workspace),
                 _ => None,
             }))
+            // Every profile's, active or not: shortcuts register once, at startup.
+            .chain(
+                self.profiles
+                    .iter()
+                    .flat_map(DisplayProfile::monitors)
+                    .map(|(workspace, _)| *workspace),
+            )
             .filter(|workspace| workspace.is_named())
     }
 }

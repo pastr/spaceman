@@ -165,7 +165,7 @@ fn a_workspace_saved_by_the_secondary_displays_uuid_needs_no_default_note() {
     assert_eq!(labels[selected], "Studio Display 1");
     assert_eq!(row_description(&choices, six, &saved), None);
     assert_eq!(
-        sections(&doc, &choices, vec![six, nine])[1].workspaces,
+        sections(&choices, vec![six, nine], |ws| effective_monitor(&doc, ws))[1].workspaces,
         [six]
     );
 
@@ -347,9 +347,9 @@ fn choose(choices: &[Choice], index: usize, workspace: WorkspaceId) -> Option<St
 fn cards(doc: &Doc, displays: Vec<displays::ConnectedDisplay>) -> Vec<Section> {
     let choices = choices(&displays);
     sections(
-        doc,
         &choices,
         doc.workspaces_with_referenced(WorkspaceId::numbered()),
+        |workspace| effective_monitor(doc, workspace),
     )
 }
 
@@ -529,7 +529,7 @@ fn a_name_two_extra_displays_share_resolves_where_the_engine_puts_it() {
         let engine = &outputs.resolve(&DisplaySelector::parse(&monitor)).id;
         let (_, checked) = picker(&choices, &monitor);
         assert_eq!(choices[checked].id.as_ref(), Some(engine), "{saved}");
-        let cards = sections(&doc, &choices, vec![nine]);
+        let cards = sections(&choices, vec![nine], |ws| effective_monitor(&doc, ws));
         let card = cards.iter().find(|card| card.workspaces.contains(&nine));
         assert_eq!(card.map(|card| &card.title), Some(&choices[checked].title));
     }
@@ -637,4 +637,35 @@ fn per_display_workspaces_toggle_round_trips_and_composes_with_launch_on_switch(
         assert!(!ui.doc.source().contains("per_display_workspaces"));
         false
     });
+}
+
+#[test]
+fn an_active_profile_shows_its_own_displays() {
+    let source = format!(
+        "version = 1\n[[workspaces]]\nworkspace = 2\nmonitor = \"secondary\"\n\
+         [[profiles]]\nname = \"home\"\ndisplays = 2\n[profiles.monitors]\n\
+         \"{THIRD_FIXTURE_ID}\" = [2, \"F1\"]\n"
+    );
+    let mut ui = crate::playground::blank_fixture();
+    ui.doc = Doc::parse(&source);
+    ui.displays = fixture_three();
+    let two = WorkspaceId::new(2).unwrap();
+    let f1 = WorkspaceId::function(1).unwrap();
+    // A workspace only a profile names is listed like any other.
+    assert_eq!(ui.doc.named_workspaces(), [f1]);
+    assert_eq!(placed_by_profile(&ui, two), None);
+    assert_eq!(current_monitor(&ui, two), SECONDARY);
+
+    let config = spaceman::config::Config::parse(&source).unwrap();
+    ui.agent = Some(spaceman::app::UiAgentSnapshot {
+        display_profile: config.profiles().first().cloned(),
+        ..Default::default()
+    });
+    assert_eq!(
+        placed_by_profile(&ui, two),
+        Some(("home", THIRD_FIXTURE_ID))
+    );
+    assert_eq!(current_monitor(&ui, f1), THIRD_FIXTURE_ID);
+    // One it leaves alone keeps its saved display.
+    assert_eq!(current_monitor(&ui, WorkspaceId::ONE), MAIN);
 }

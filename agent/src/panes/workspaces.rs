@@ -49,6 +49,21 @@ fn effective_monitor(doc: &Doc, workspace: WorkspaceId) -> String {
         .unwrap_or_else(|| default_monitor(workspace).to_owned())
 }
 
+/// The active display profile's name and the display it puts `workspace` on, when it does.
+fn placed_by_profile(ui: &Ui, workspace: WorkspaceId) -> Option<(&str, &str)> {
+    let profile = ui.agent.as_ref()?.display_profile.as_ref()?;
+    let selector = profile.monitor(workspace)?;
+    Some((&profile.name, selector.as_str()))
+}
+
+/// The display `workspace` is on now: the active profile's choice, or the saved one.
+fn current_monitor(ui: &Ui, workspace: WorkspaceId) -> String {
+    placed_by_profile(ui, workspace).map_or_else(
+        || effective_monitor(&ui.doc, workspace),
+        |(_, monitor)| monitor.to_owned(),
+    )
+}
+
 /// Reads the connected displays when Settings › Workspaces is on screen, about once a second, so
 /// plugging a display in shows its segment without reopening Settings.
 pub(crate) fn poll_displays(ui: &mut Ui, clock: f64) -> bool {
@@ -94,11 +109,15 @@ struct Section {
 
 /// The pane's cards in display order, then the displays a saved selector names but that are not
 /// plugged in, which keep their assignment instead of losing it.
-fn sections(doc: &Doc, choices: &[Choice], workspaces: Vec<WorkspaceId>) -> Vec<Section> {
+fn sections(
+    choices: &[Choice],
+    workspaces: Vec<WorkspaceId>,
+    monitor: impl Fn(WorkspaceId) -> String,
+) -> Vec<Section> {
     let mut buckets: Vec<Vec<WorkspaceId>> = (0..choices.len()).map(|_| Vec::new()).collect();
     let mut unplugged = Vec::new();
     for workspace in workspaces {
-        match displays::index_of(choices, &effective_monitor(doc, workspace)) {
+        match displays::index_of(choices, &monitor(workspace)) {
             Some(index) => buckets[index].push(workspace),
             None => unplugged.push(workspace),
         }
@@ -222,7 +241,7 @@ pub fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
             let rows: Vec<El> = named
                 .into_iter()
                 .map(|workspace| {
-                    let target = effective_monitor(&ui.doc, workspace);
+                    let target = current_monitor(ui, workspace);
                     monitor_row(ui, p, &choices, &shortcuts, workspace, &target, layer)
                 })
                 .collect();
@@ -236,9 +255,9 @@ pub fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
         }
     } else {
         for section in sections(
-            &ui.doc,
             &choices,
             ui.doc.workspaces_with_referenced(WorkspaceId::numbered()),
+            |workspace| current_monitor(ui, workspace),
         ) {
             let rows: Vec<El> = if section.workspaces.is_empty() {
                 vec![empty_display_row(p)]
@@ -247,7 +266,7 @@ pub fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
                     .workspaces
                     .iter()
                     .map(|workspace| {
-                        let target = effective_monitor(&ui.doc, *workspace);
+                        let target = current_monitor(ui, *workspace);
                         monitor_row(ui, p, &choices, &shortcuts, *workspace, &target, layer)
                     })
                     .collect()
@@ -610,6 +629,13 @@ fn monitor_row(
         })
         .build(p.k)
         .key("monitor");
+    // The picker edits `[[workspaces]]`, which the active profile covers for this workspace.
+    let placed = placed_by_profile(ui, workspace).map(|(profile, _)| {
+        text(format!("Set by profile {profile}"))
+            .key("monitor")
+            .font(p.label())
+            .color(p.muted())
+    });
     let launches = ui.doc.launches(workspace);
     let compact = choices.len() > 2 || selected >= choices.len();
     let compact_name = compact
@@ -617,8 +643,12 @@ fn monitor_row(
         .flatten();
     let launch_el = launch_control(ui, p, workspace, &launches, compact, layer);
     let title = row_title(shortcuts, workspace);
-    let description = full_row_description(choices, workspace, effective, compact_name.as_deref())
-        .map(|copy| (copy, p.muted()));
+    // How far a display is from the default says nothing about one a profile chose.
+    let description = match placed {
+        Some(_) => compact_name.map(|app| format!("Launches {app}")),
+        None => full_row_description(choices, workspace, effective, compact_name.as_deref()),
+    }
+    .map(|copy| (copy, p.muted()));
     controls::setting_row(
         p,
         &format!("workspace-{workspace}"),
@@ -629,6 +659,15 @@ fn monitor_row(
             .gap(8.0)
             .center_y()
             .child(launch_el)
-            .child(picker),
+            .child(placed.unwrap_or(picker)),
     )
+}
+
+/// Playground: a display profile that puts workspaces 4, 5 and F1 on the second display.
+pub(crate) fn fixture_profile(ui: &mut Ui) {
+    let source = "version = 1\n[[profiles]]\nname = \"home\"\ndisplays = 2\n[profiles.monitors]\nsecondary = [4, 5, \"F1\"]\n";
+    ui.doc = Doc::parse(source);
+    if let (Some(agent), Ok(config)) = (&mut ui.agent, spaceman::config::Config::parse(source)) {
+        agent.display_profile = config.profiles().first().cloned();
+    }
 }

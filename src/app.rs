@@ -637,8 +637,15 @@ pub fn prepare() -> Result<(PreparedAgent, UiBridge), String> {
         Err(error) => log_event!("shortcuts: could not write first-run config: {error}"),
     }
     let parked = load_parked()?;
-    let (config, workspace_state) =
+    let (mut config, workspace_state) =
         recover_startup_metadata(Config::load(), load_workspace_state());
+    // Before the saved workspaces restore: each display's shown workspace comes back only if it
+    // is assigned there, and at this desk a profile may be what assigns it.
+    if !config.profiles().is_empty()
+        && let Ok(outputs) = macos::outputs()
+    {
+        config.select_profile(&outputs.connected());
+    }
     let settings = app_loop::RuntimeSettingsSnapshot::from_config(&config);
     let mut configured_workspaces = Workspaces::default();
     config.configure_workspaces(&mut configured_workspaces);

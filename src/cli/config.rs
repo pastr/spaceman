@@ -13,8 +13,8 @@ use spaceman::{
 use super::{
     Outcome,
     document::{
-        ConfigDoc, EffectiveSettings, LabsDoc, RuleView, SettingsDoc, ShortcutsDoc, WorkspaceDoc,
-        resolve_config_path, to_json_pretty,
+        ConfigDoc, EffectiveSettings, LabsDoc, ProfileDoc, RuleView, SettingsDoc, ShortcutsDoc,
+        WorkspaceDoc, resolve_config_path, to_json_pretty,
     },
     help,
     workspaces::split_json_flag,
@@ -38,6 +38,8 @@ struct ShowOutput {
     workspaces: Vec<WorkspaceDoc>,
     #[serde(skip_serializing_if = "Option::is_none")]
     shortcuts: Option<ShortcutsDoc>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    profiles: Vec<ProfileDoc>,
 }
 
 #[derive(Serialize)]
@@ -367,6 +369,7 @@ fn run_show(args: &[&str], path_override: Option<&Path>) -> Result<String, Strin
             rules,
             workspaces: doc.workspaces,
             shortcuts: doc.shortcuts,
+            profiles: doc.profiles,
         })
     } else {
         doc.render_effective_toml()

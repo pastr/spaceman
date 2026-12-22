@@ -253,6 +253,26 @@ impl<B: WorkspaceBackend> WorkspaceRuntime<B> {
         }
     }
 
+    /// Moves workspaces to the displays the `[[profiles]]` entry for these displays gives them,
+    /// or back once none matches, as a config edit assigning them would. Monitors come and go
+    /// one at a time and while the screen is locked, so this waits until it is unlocked.
+    fn follow_profile(&mut self, outputs: &macos::DisplayOutputs) {
+        if self.config.profiles().is_empty() {
+            return;
+        }
+        let connected = outputs.connected();
+        if !self.config.profile_changes(&connected) {
+            return;
+        }
+        let mut config = self.config.clone();
+        config.select_profile(&connected);
+        log_event!(
+            "display profile: workspaces follow {}",
+            config.active_profile_name().unwrap_or("[[workspaces]]")
+        );
+        self.replace_config(config);
+    }
+
     /// Note the displays, then re-park each hidden window still due one. Runs
     /// before focus follow and heal, which would otherwise take a window the
     /// new display uncovered for one the user brought back. A write that fails
@@ -262,6 +282,7 @@ impl<B: WorkspaceBackend> WorkspaceRuntime<B> {
         if self.backend.displays_asleep() || self.backend.screen_locked() {
             return;
         }
+        self.follow_profile(outputs);
         let due: Vec<_> = self.parked.awaiting_display().cloned().collect();
         if due.is_empty() {
             return;

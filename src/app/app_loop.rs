@@ -8,6 +8,7 @@ mod builtin_display;
 mod command_tab;
 mod controls;
 mod dispatch;
+mod display_profile;
 mod exit;
 mod hover;
 mod input;
@@ -76,6 +77,8 @@ pub struct MainThreadAgent {
     /// The hotkeys and their table, the key tap, Secure Input, the holds on them, and the
     /// Window overlay's chord.
     input: input::Input,
+    /// `[shortcuts]` and the `[[profiles]]` entry the connected displays match.
+    profiles: display_profile::ProfileSwitch,
     accessibility: bool,
     automatic: bool,
     hud: bool,
@@ -183,10 +186,11 @@ impl MainThreadAgent {
             Arc::clone(&init.hotkey_wake),
             init.bridge.clone(),
         );
+        let profiles = display_profile::ProfileSwitch::new(settings.shortcuts, settings.profiles);
         let mut input = input::Input::new(
             port,
             init.hotkey_workspaces,
-            settings.shortcuts,
+            profiles.shortcuts(),
             settings.labs.window_overlay,
         );
         let hotkey_error = if !trusted {
@@ -230,6 +234,7 @@ impl MainThreadAgent {
             bridge: init.bridge,
             callbacks: init.callbacks,
             input,
+            profiles,
             accessibility: trusted,
             automatic,
             hud: settings.hud,
@@ -594,6 +599,7 @@ impl MainThreadAgent {
 
         self.send_wanted_inventory();
         self.tick_builtin_display();
+        self.tick_display_profile();
         if self.automatic {
             self.tick_automatic();
         }
@@ -786,6 +792,10 @@ mod tests {
                 wake_main_loop: Arc::new(|| {}),
             },
             input,
+            profiles: display_profile::ProfileSwitch::new(
+                crate::shortcuts::Shortcuts::default(),
+                Vec::new(),
+            ),
             accessibility: true,
             automatic: false,
             hud: false,

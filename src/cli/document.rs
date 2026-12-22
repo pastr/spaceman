@@ -9,8 +9,9 @@ pub(crate) use spaceman::config::LabsDoc;
 use spaceman::{
     DisplaySelector, WorkspaceId, Workspaces,
     config::{
-        Config, HudPosition, HudStyle, LayoutMode, MenuBarIcon, MouseFollowsFocus, RouteWindows,
-        UpdateChannel, WorkspaceLaunch, config_path, lock_config, write_config_atomic,
+        Config, HudPosition, HudStyle, LayoutMode, MenuBarIcon, MouseFollowsFocus, ProfileDisplays,
+        RouteWindows, UpdateChannel, WorkspaceLaunch, config_path, lock_config,
+        write_config_atomic,
     },
     spacing::{Spacing, SpacingKey, check_outer},
     swipe::{Fingers, SwipeThreshold},
@@ -32,6 +33,20 @@ pub(crate) struct ConfigDoc {
     /// `[shortcuts]`, carried through untouched: no CLI command edits it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shortcuts: Option<ShortcutsDoc>,
+    /// `[[profiles]]`, carried through untouched like `[shortcuts]`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub profiles: Vec<ProfileDoc>,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ProfileDoc {
+    pub name: String,
+    pub displays: ProfileDisplays,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub bindings: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub monitors: BTreeMap<String, Vec<WorkspaceId>>,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -56,6 +71,7 @@ impl Default for ConfigDoc {
             rules: Vec::new(),
             workspaces: Vec::new(),
             shortcuts: None,
+            profiles: Vec::new(),
         }
     }
 }
@@ -386,6 +402,8 @@ struct EffectiveConfigToml<'a> {
     workspaces: &'a [WorkspaceDoc],
     #[serde(skip_serializing_if = "Option::is_none")]
     shortcuts: Option<&'a ShortcutsDoc>,
+    #[serde(skip_serializing_if = "<[ProfileDoc]>::is_empty")]
+    profiles: &'a [ProfileDoc],
 }
 
 impl ConfigDoc {
@@ -481,6 +499,7 @@ impl ConfigDoc {
             rules: &self.rules,
             workspaces: &self.workspaces,
             shortcuts: self.shortcuts.as_ref(),
+            profiles: &self.profiles,
         };
         let rendered = toml::to_string_pretty(&view)
             .map_err(|error| format!("failed to format config.toml: {error}"))?;
@@ -589,6 +608,11 @@ impl ConfigDoc {
                 named.insert(workspace);
             }
         }
+        let placed = self
+            .profiles
+            .iter()
+            .flat_map(|profile| profile.monitors.values());
+        named.extend(placed.flatten().filter(|workspace| workspace.is_named()));
         out.extend(named);
         out
     }

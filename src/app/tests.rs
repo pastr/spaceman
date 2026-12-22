@@ -6,6 +6,7 @@ mod ctl_switch_target;
 mod departure_modal_guards;
 mod dispatch;
 mod display_disconnect;
+mod display_profile;
 mod drag_path;
 mod drag_rows;
 mod dual_selector_move;

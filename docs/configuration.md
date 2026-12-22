@@ -33,7 +33,8 @@ untouched.
 
 The parser rejects unknown fields. The root must set `version = 1` and may include `[settings]`,
 `[settings.gaps]`, `[shortcuts]` (see [Shortcuts](#shortcuts)), `[labs]` (see [Labs](#labs)), and
-repeated `[[rules]]` and `[[workspaces]]` tables.
+repeated `[[rules]]`, `[[workspaces]]`, and `[[profiles]]` (see [Display Profiles](#display-profiles))
+tables.
 
 ```toml
 version = 1
@@ -363,6 +364,58 @@ split neighbors/weights or floating frames on that workspace). Eligible windows 
 entries by exact `AXDocument` path, exact or fuzzy normalized title, frame within 8 px, size within
 8 px, and finally creation order. Apps that reopen windows at Spaceman's 1-pixel corner parking spot
 have those windows cascaded back onto the display first so recall and tiling can adopt them.
+
+## Display Profiles
+
+A `[[profiles]]` entry changes shortcuts, workspace displays, or both while certain displays are
+connected, so `Option+5` can change three monitors at a desk and do something else on the laptop
+alone, and each desk can spread the workspaces over its own monitors:
+
+```toml
+[shortcuts.bindings]
+"alt+5" = "switch 5"                  # whenever no profile matches
+
+[[profiles]]
+name = "home"
+displays = ["DELL S2522HG (1)", "DELL S2522HG (2)"]
+
+[profiles.bindings]
+"alt+5" = "switch 5 F3"
+
+[profiles.monitors]
+"DELL S2522HG (2)" = [1, 2, 3, 4, 5]
+"DELL S2522HG (1)" = ["F1", "F2", "F3"]
+
+[[profiles]]
+name = "desk"
+displays = 3                          # exactly three displays, a built-in one included
+
+[profiles.bindings]
+"alt+5" = "switch 5 S F3"
+```
+
+- **`displays`:** a number matches exactly that many connected displays. A list matches while all of
+  the displays in it are connected, whatever else is, each by exact name or UUID from
+  `spaceman displays`.
+- **Order:** the first matching profile applies, so list the more specific ones first: at
+  `home` with a laptop open there are three displays too.
+- **`bindings`:** the same chords and commands as `[shortcuts.bindings]`. They replace what
+  `[shortcuts]` gives those chords, `"none"` unbinds one, and every other shortcut stays.
+- **`monitors`:** a display, named as `[[workspaces]] monitor` names one, and the workspaces to put on
+  it. They cover `[[workspaces]] monitor` for those workspaces; the others stay where they are. Naming
+  a workspace here also enables it. With `per_display_workspaces = true`, `1`–`10` ignore this too.
+- **Moving a workspace by hand:** while a profile places a workspace, `Option+Shift+Tab` moves it
+  until the profile next becomes active (or Spaceman restarts) and saves nothing. Moving any other
+  workspace is saved to `[[workspaces]]` as usual.
+- **Switching:** Spaceman follows displays being connected and disconnected within about a second,
+  without a restart, and logs the change to `agent.log`. `spaceman ctl status` prints the active
+  profile's name as `display_profile`, or `null`. Workspaces move once the screen is unlocked, and
+  windows that were hidden while their monitor was away can take about a second to come back.
+
+Rules and settings are the same under every profile. Settings › Workspaces shows the workspaces a
+profile places on its displays, marked `Set by profile`, while `spaceman workspaces` reads and edits
+`[[workspaces]]`. Settings › Shortcuts lists the active profile's bindings above the `[shortcuts]` it shows
+and edits; edit profiles themselves in `config.toml`.
 
 ## Display Assignments and Launch on Switch
 

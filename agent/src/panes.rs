@@ -301,6 +301,11 @@ pub(crate) const SCENES: &[Scene] = &[
         let nine = spaceman::WorkspaceId::new(9).unwrap_or(spaceman::WorkspaceId::SIX);
         ui.edit(|doc| doc.set_monitor(nine, Some(workspaces::THIRD_FIXTURE_ID)));
     }),
+    // An active display profile: the workspaces it places are on its displays, not pickable.
+    ("workspaces-profile", |ui| {
+        reset_fixture(ui, Pane::Workspaces);
+        workspaces::fixture_profile(ui);
+    }),
     ("shortcuts", |ui| reset_fixture(ui, Pane::Shortcuts)),
     // Workspace swipe turned off: Swipe distance hides below it.
     ("shortcuts-swipe-off", |ui| {
@@ -337,6 +342,11 @@ pub(crate) const SCENES: &[Scene] = &[
     ("shortcuts-group", |ui| {
         reset_fixture(ui, Pane::Shortcuts);
         shortcuts::fixture_group(ui);
+    }),
+    // An active display profile: what it changes, above the shortcuts it covers.
+    ("shortcuts-profile", |ui| {
+        reset_fixture(ui, Pane::Shortcuts);
+        shortcuts::fixture_profile(ui);
     }),
     // Live Secure Input held by 1Password: the Modifier header names the holding app.
     ("shortcuts-secure-input", |ui| {

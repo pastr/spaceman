@@ -3,6 +3,7 @@
 //! shortcut at once, and each change is saved to `config.toml` and registered live.
 
 mod catalog;
+mod profile;
 pub(crate) mod recorder;
 mod swipe;
 #[cfg(test)]
@@ -81,22 +82,23 @@ pub fn pane(ui: &Ui, p: Paint) -> El {
         ),
         None => controls::section(p, "modifier", "Modifier", modifier_rows(ui, p, &shortcuts)),
     };
-    scroll_body(
-        "shortcuts-body",
-        controls::page(
-            "sections",
-            vec![
-                modifier_section,
-                controls::section(p, "workspaces", "Switch & move", workspace_rows),
-                controls::section(
-                    p,
-                    "windows-layout",
-                    "Tiling & windows",
-                    action_rows(ui, p, &shortcuts, &named, catalog::LAYOUT_ACTIONS),
-                ),
-            ],
+    let active_profile = ui
+        .agent
+        .as_ref()
+        .and_then(|agent| agent.display_profile.as_ref())
+        .filter(|profile| !profile.bindings().is_empty());
+    let mut sections = vec![modifier_section];
+    sections.extend(active_profile.map(|active| profile::section(p, active, &shortcuts, &named)));
+    sections.extend([
+        controls::section(p, "workspaces", "Switch & move", workspace_rows),
+        controls::section(
+            p,
+            "windows-layout",
+            "Tiling & windows",
+            action_rows(ui, p, &shortcuts, &named, catalog::LAYOUT_ACTIONS),
         ),
-    )
+    ]);
+    scroll_body("shortcuts-body", controls::page("sections", sections))
 }
 
 /// Live Secure Input status shown on the Modifier header only while Secure Input is held.
@@ -646,6 +648,15 @@ pub(crate) fn fixture_group(ui: &mut Ui) {
     ui.doc = crate::rules::Doc::parse(
         "version = 1\n[[workspaces]]\nworkspace = \"S\"\nmonitor = \"secondary\"\n[shortcuts.bindings]\n\"alt+5\" = \"switch 5 S\"\n",
     );
+}
+
+/// Playground: a display profile that gives Option+5 two workspaces and turns Option+V off.
+pub(crate) fn fixture_profile(ui: &mut Ui) {
+    let source = "version = 1\n[shortcuts.bindings]\n\"alt+v\" = \"float\"\n[[profiles]]\nname = \"desk\"\ndisplays = 2\n[profiles.bindings]\n\"alt+5\" = \"switch 5 6\"\n\"alt+v\" = \"none\"\n";
+    ui.doc = crate::rules::Doc::parse(source);
+    if let (Some(agent), Ok(config)) = (&mut ui.agent, spaceman::config::Config::parse(source)) {
+        agent.display_profile = config.profiles().first().cloned();
+    }
 }
 
 /// Playground: the Control + Option base, Previous workspace on ⌘⌥P just saved, and Move

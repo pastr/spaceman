@@ -148,6 +148,24 @@ monitor = "main"
 # "alt+5" = "switch 5 S F"  # show three workspaces at once, each on its own monitor; focus 5
 # "ctrl+alt+w" = "resize width 1200"
 
+# Display profiles are optional: bindings that replace the ones above, and displays for
+# workspaces, while certain displays are connected. displays is how many are connected, or a list of names or UUIDs from
+# `spaceman displays` that must all be. The first matching profile applies.
+#
+# [[profiles]]
+# name = "desk"
+# displays = 3
+# [profiles.bindings]
+# "alt+5" = "switch 5 S F3"
+# [profiles.monitors]
+# "DELL P2317H" = ["F1", "F2", "F3"]
+#
+# [[profiles]]
+# name = "laptop"
+# displays = 1
+# [profiles.bindings]
+# "alt+5" = "switch 5"
+
 # Labs are experimental features, each off by default. scratchpad = true adds an
 # i3/sway-style Scratchpad: Option+Shift+\ hides the focused window in it and
 # Option+\ summons it centred on the focused display (or hides it again).

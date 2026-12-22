@@ -7,7 +7,7 @@ use objc2_app_kit::{NSApplication, NSScreen};
 use objc2_core_foundation::{CFRetained, CFUUID};
 use objc2_foundation::{NSArray, NSNumber, ns_string};
 
-use crate::{DisplaySelector, Rect, geometry::union_rect};
+use crate::{DisplaySelector, Rect, config::ConnectedDisplay, geometry::union_rect};
 
 use super::SnapshotError;
 
@@ -108,6 +108,18 @@ impl DisplayOutputs {
             outputs.bounds = Some(bounds);
         }
         Ok(outputs)
+    }
+
+    /// The displays as a `[[profiles]]` entry names them.
+    #[must_use]
+    pub fn connected(&self) -> Vec<ConnectedDisplay> {
+        self.displays
+            .iter()
+            .map(|display| ConnectedDisplay {
+                id: display.id.clone(),
+                name: display.name.clone(),
+            })
+            .collect()
     }
 
     #[must_use]
