@@ -124,6 +124,7 @@ pub(crate) fn reset_fixture(ui: &mut Ui, pane: Pane) {
         running_shortcuts: None,
         shortcut_workspaces: None,
         display_profile: None,
+        profile_by_hand: false,
         undo_ack: 0,
     });
 }

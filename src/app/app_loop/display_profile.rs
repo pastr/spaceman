@@ -3,7 +3,7 @@
 //! displays it gives are the worker's (`WorkspaceRuntime::follow_profile`).
 
 use crate::{
-    config::{ConnectedDisplay, DisplayProfile, active_profile},
+    config::{ChosenProfile, ConnectedDisplay, DisplayProfile, current_profile},
     shortcuts::Shortcuts,
 };
 
@@ -19,21 +19,28 @@ pub(super) struct ProfileSwitch {
     profiles: Vec<DisplayProfile>,
     /// The displays last read. A read that fails, as while they all sleep, keeps these.
     connected: Vec<ConnectedDisplay>,
+    /// The profile picked in Settings, until the displays change.
+    chosen: ChosenProfile,
     checked: Instant,
 }
 
 impl ProfileSwitch {
-    pub(super) fn new(base: Shortcuts, profiles: Vec<DisplayProfile>) -> Self {
+    pub(super) fn new(
+        base: Shortcuts,
+        profiles: Vec<DisplayProfile>,
+        chosen: ChosenProfile,
+    ) -> Self {
         let connected = read_displays(&profiles).unwrap_or_default();
         Self {
             base,
             profiles,
             connected,
+            chosen,
             checked: Instant::now(),
         }
     }
 
-    /// The matching profile's name.
+    /// The active profile's name.
     pub(super) fn active(&self) -> Option<&str> {
         self.profile().map(|profile| profile.name.as_str())
     }
@@ -46,16 +53,36 @@ impl ProfileSwitch {
         )
     }
 
-    /// The first profile that matches the displays last read.
+    /// The profile picked by hand, or the first that matches the displays last read.
     pub(super) fn profile(&self) -> Option<&DisplayProfile> {
-        active_profile(&self.profiles, &self.connected)
+        current_profile(&self.profiles, &self.connected, &self.chosen)
     }
 
-    /// Takes the displays now connected. Whether another profile matches, or none does now.
+    /// Whether the active profile was picked by hand.
+    pub(super) fn by_hand(&self) -> bool {
+        let chosen = self.chosen.get();
+        chosen.is_some() && chosen.as_deref() == self.active()
+    }
+
+    /// Takes the displays now connected. Whether another profile is active now, or none.
     fn set_connected(&mut self, connected: Vec<ConnectedDisplay>) -> bool {
         let before = self.active().map(str::to_owned);
-        self.connected = connected;
+        self.note_connected(connected);
         self.active() != before.as_deref()
+    }
+
+    /// A choice made by hand is for the displays it was made with: other displays end it, so it
+    /// can't follow the user to the next desk.
+    fn note_connected(&mut self, connected: Vec<ConnectedDisplay>) {
+        let ids = |displays: &[ConnectedDisplay]| {
+            let mut ids: Vec<_> = displays.iter().map(|display| display.id.clone()).collect();
+            ids.sort();
+            ids
+        };
+        if ids(&connected) != ids(&self.connected) {
+            self.chosen.set(None);
+        }
+        self.connected = connected;
     }
 }
 
@@ -70,14 +97,30 @@ fn read_displays(profiles: &[DisplayProfile]) -> Option<Vec<ConnectedDisplay>> {
 impl MainThreadAgent {
     /// Takes `[shortcuts]` and `[[profiles]]` read from `config.toml`.
     pub(super) fn apply_profiles(&mut self, base: Shortcuts, profiles: Vec<DisplayProfile>) {
-        self.profiles = ProfileSwitch {
-            connected: read_displays(&profiles)
-                .unwrap_or_else(|| std::mem::take(&mut self.profiles.connected)),
-            base: base.clone(),
-            profiles,
-            checked: Instant::now(),
-        };
+        if let Some(connected) = read_displays(&profiles) {
+            self.profiles.note_connected(connected);
+        }
+        self.profiles.profiles = profiles;
+        self.profiles.checked = Instant::now();
         self.apply_shortcuts(base);
+    }
+
+    /// Makes the profile named `name` active whatever is connected, until the displays change;
+    /// `None` goes back to the one that matches them.
+    pub(super) fn choose_profile(&mut self, name: Option<String>) {
+        self.profiles.chosen.set(name);
+        self.profile_changed("chosen in Settings");
+    }
+
+    fn profile_changed(&mut self, why: &str) {
+        log_event!(
+            "display profile: {} ({why})",
+            self.profiles.active().unwrap_or("none")
+        );
+        self.ui_dirty = true;
+        // The worker moves the workspaces on its next command; ask for one now.
+        self.events.invalidate();
+        self.run_shortcuts(self.profiles.shortcuts());
     }
 
     /// Applies a `[shortcuts]` table read from `config.toml`, on a Settings save or a hand edit,
@@ -101,15 +144,10 @@ impl MainThreadAgent {
             return;
         };
         if self.profiles.set_connected(connected) {
-            log_event!(
-                "display profile: {} ({} displays connected)",
-                self.profiles.active().unwrap_or("none"),
+            self.profile_changed(&format!(
+                "{} displays connected",
                 self.profiles.connected.len()
-            );
-            self.ui_dirty = true;
-            // The worker moves the workspaces on its next command; ask for one now.
-            self.events.invalidate();
-            self.run_shortcuts(self.profiles.shortcuts());
+            ));
         }
     }
 }
@@ -164,6 +202,7 @@ displays = 1
             base: config.shortcuts().clone(),
             profiles: config.profiles().to_vec(),
             connected: Vec::new(),
+            chosen: config.chosen_profile().clone(),
             checked: Instant::now(),
         };
         assert_eq!(switch.active(), None);
@@ -195,5 +234,39 @@ displays = 1
         assert!(switch.set_connected(displays(&["Built-in", "Side"])));
         assert_eq!(switch.active(), None);
         assert_eq!(switch.shortcuts(), *config.shortcuts());
+    }
+
+    #[test]
+    fn a_profile_picked_by_hand_lasts_until_the_displays_change() {
+        let config = crate::config::Config::parse(DESKS).unwrap();
+        let mut switch = ProfileSwitch::new(
+            config.shortcuts().clone(),
+            config.profiles().to_vec(),
+            config.chosen_profile().clone(),
+        );
+        switch.set_connected(displays(&["Main", "Side", "Top"]));
+        assert!(!switch.by_hand());
+
+        switch.chosen.set(Some("laptop".into()));
+        assert_eq!(switch.active(), Some("laptop"));
+        assert!(switch.by_hand());
+        assert_eq!(
+            command(&switch, "alt+5").as_deref(),
+            Some("switch workspace 2")
+        );
+        // The same displays in another order (another one became main) keep it.
+        assert!(!switch.set_connected(displays(&["Top", "Main", "Side"])));
+        assert!(switch.by_hand());
+
+        // Unplugging ends it, and coming back does not bring it back.
+        assert!(switch.set_connected(displays(&["Main", "Side"])));
+        assert_eq!(switch.active(), None);
+        assert!(switch.set_connected(displays(&["Main", "Side", "Top"])));
+        assert_eq!(switch.active(), Some("desk"));
+
+        // One the config no longer has is no choice.
+        switch.chosen.set(Some("gone".into()));
+        assert_eq!(switch.active(), Some("desk"));
+        assert!(!switch.by_hand());
     }
 }

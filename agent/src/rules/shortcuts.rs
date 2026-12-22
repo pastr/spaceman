@@ -19,7 +19,12 @@ impl Doc {
     /// `[shortcuts]` as Spaceman reads it, or the built-ins while the file has an error.
     /// Cached on `Doc` and invalidated automatically on any document mutation.
     pub fn shortcuts(&self) -> Shortcuts {
-        self.doc.shortcuts()
+        self.doc.parsed(|parsed| parsed.shortcuts.clone())
+    }
+
+    /// `[[profiles]]`, in order. Cached as [`Self::shortcuts`] is.
+    pub fn profiles(&self) -> Vec<spaceman::config::DisplayProfile> {
+        self.doc.parsed(|parsed| parsed.profiles.clone())
     }
 
     /// Whether `[shortcuts]` customizes any shortcut shown in Settings › Shortcuts.

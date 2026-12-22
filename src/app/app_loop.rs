@@ -50,6 +50,8 @@ pub(super) struct AppLoopInit {
     pub(super) hotkey_workspaces: Vec<WorkspaceId>,
     /// Settings loaded from `config.toml` at startup; the config probe keeps them current.
     pub(super) settings: RuntimeSettingsSnapshot,
+    /// Shared with the worker's config.
+    pub(super) chosen_profile: crate::config::ChosenProfile,
     pub(super) trusted: bool,
     /// A first-run setup tour is open and holds automatic tiling until it ends.
     pub(super) setup_tour_open: bool,
@@ -186,7 +188,11 @@ impl MainThreadAgent {
             Arc::clone(&init.hotkey_wake),
             init.bridge.clone(),
         );
-        let profiles = display_profile::ProfileSwitch::new(settings.shortcuts, settings.profiles);
+        let profiles = display_profile::ProfileSwitch::new(
+            settings.shortcuts,
+            settings.profiles,
+            init.chosen_profile,
+        );
         let mut input = input::Input::new(
             port,
             init.hotkey_workspaces,
@@ -795,6 +801,7 @@ mod tests {
             profiles: display_profile::ProfileSwitch::new(
                 crate::shortcuts::Shortcuts::default(),
                 Vec::new(),
+                crate::config::ChosenProfile::default(),
             ),
             accessibility: true,
             automatic: false,

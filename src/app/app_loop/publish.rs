@@ -230,6 +230,7 @@ impl MainThreadAgent {
                     .collect(),
             ),
             display_profile: self.profiles.profile().cloned(),
+            profile_by_hand: self.profiles.by_hand(),
             undo_ack: self.setup.undo_ack(),
         }
     }

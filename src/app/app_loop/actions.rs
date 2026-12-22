@@ -222,6 +222,7 @@ impl MainThreadAgent {
                     self.set_pause_on_builtin_display(enabled);
                     self.ui_dirty = true;
                 }
+                Action::Ui(UiAction::ChooseProfile(name)) => self.choose_profile(name),
                 Action::Ui(UiAction::SetFocusLab(feature, enabled)) => {
                     match feature {
                         crate::config::LabFeature::FocusBorder => self.focus_border = enabled,

@@ -3,7 +3,10 @@
 //! and each desk can spread the workspaces over its own monitors. Profiles are ordered and the
 //! first match wins, as with `[[rules]]`.
 
-use std::collections::BTreeMap;
+use std::{
+    collections::BTreeMap,
+    sync::{Arc, Mutex, PoisonError},
+};
 
 use serde::{Deserialize, Serialize};
 
@@ -54,14 +57,21 @@ impl ProfileDisplays {
         }
     }
 
-    fn matches(&self, connected: &[ConnectedDisplay]) -> bool {
+    fn check(&self, connected: &[ConnectedDisplay]) -> ProfileMatch {
         match self {
-            Self::Count(count) => connected.len() == *count,
-            Self::Named(names) => names.iter().all(|name| {
-                connected
-                    .iter()
-                    .any(|display| display.id == *name || display.name == *name)
-            }),
+            Self::Count(count) if connected.len() == *count => ProfileMatch::Matches,
+            Self::Count(count) => ProfileMatch::Count {
+                wanted: *count,
+                connected: connected.len(),
+            },
+            Self::Named(names) => {
+                let missing = absent(names.iter().map(String::as_str), connected);
+                if missing.is_empty() {
+                    ProfileMatch::Matches
+                } else {
+                    ProfileMatch::Missing(missing)
+                }
+            }
         }
     }
 }
@@ -71,6 +81,51 @@ impl ProfileDisplays {
 pub struct ConnectedDisplay {
     pub id: String,
     pub name: String,
+}
+
+/// Whether a profile's `displays` are connected, or why not.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ProfileMatch {
+    Matches,
+    /// These named displays are not connected.
+    Missing(Vec<String>),
+    Count {
+        wanted: usize,
+        connected: usize,
+    },
+}
+
+/// The `names` that are the name or UUID of no `connected` display.
+fn absent<'a>(names: impl Iterator<Item = &'a str>, connected: &[ConnectedDisplay]) -> Vec<String> {
+    let mut absent: Vec<String> = Vec::new();
+    for name in names {
+        let present = connected
+            .iter()
+            .any(|display| display.id == name || display.name == name);
+        if !present && !absent.iter().any(|known| known == name) {
+            absent.push(name.to_owned());
+        }
+    }
+    absent
+}
+
+/// The profile picked by hand in Settings, by name, over the one that matches the displays. One
+/// handle is shared by the main thread, whose shortcuts follow it and which drops the choice once
+/// the displays change, and the worker, whose workspaces follow it.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct ChosenProfile(Arc<Mutex<Option<String>>>);
+
+impl ChosenProfile {
+    pub(crate) fn get(&self) -> Option<String> {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    pub(crate) fn set(&self, name: Option<String>) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = name;
+    }
 }
 
 #[derive(Deserialize)]
@@ -98,6 +153,25 @@ impl DisplayProfile {
     #[must_use]
     pub fn bindings(&self) -> &[Binding] {
         &self.bindings
+    }
+
+    /// Whether its `displays` are among the `connected` ones, or why not.
+    #[must_use]
+    pub fn check(&self, connected: &[ConnectedDisplay]) -> ProfileMatch {
+        self.displays.check(connected)
+    }
+
+    /// The displays its `monitors` name that are not `connected`: a laptop with its lid closed,
+    /// or a misspelled name. Their workspaces are on the main display.
+    #[must_use]
+    pub fn absent_monitors(&self, connected: &[ConnectedDisplay]) -> Vec<String> {
+        let named = self
+            .monitors
+            .iter()
+            .map(|(_, selector)| selector)
+            .filter(|selector| matches!(selector, DisplaySelector::Preferred(_)))
+            .map(DisplaySelector::as_str);
+        absent(named, connected)
     }
 
     /// The workspaces it puts on a display of its own choosing, and that display.
@@ -205,7 +279,19 @@ pub fn active_profile<'a>(
 ) -> Option<&'a DisplayProfile> {
     profiles
         .iter()
-        .find(|profile| profile.displays.matches(connected))
+        .find(|profile| profile.check(connected) == ProfileMatch::Matches)
+}
+
+/// The profile picked by hand while the config still has it, or else [`active_profile`].
+pub(crate) fn current_profile<'a>(
+    profiles: &'a [DisplayProfile],
+    connected: &[ConnectedDisplay],
+    chosen: &ChosenProfile,
+) -> Option<&'a DisplayProfile> {
+    chosen
+        .get()
+        .and_then(|name| profiles.iter().find(|profile| profile.name == name))
+        .or_else(|| active_profile(profiles, connected))
 }
 
 /// The matching profile's workspace displays while it is active.
@@ -231,6 +317,11 @@ impl ActiveMonitors {
 }
 
 impl Config {
+    /// The handle that picks a profile by hand; it stays with every config that replaces this one.
+    pub(crate) const fn chosen_profile(&self) -> &ChosenProfile {
+        &self.chosen_profile
+    }
+
     /// The active profile's name.
     pub(crate) fn active_profile_name(&self) -> Option<&str> {
         self.active_monitors
@@ -240,15 +331,15 @@ impl Config {
 
     /// Whether [`Self::select_profile`] would change the active profile.
     pub(crate) fn profile_changes(&self, connected: &[ConnectedDisplay]) -> bool {
-        let next = active_profile(&self.profiles, connected);
+        let next = current_profile(&self.profiles, connected, &self.chosen_profile);
         next.map(|profile| profile.name.as_str()) != self.active_profile_name()
     }
 
     /// Takes the workspace displays of the profile that matches the `connected` displays.
     pub(crate) fn select_profile(&mut self, connected: &[ConnectedDisplay]) {
         if self.profile_changes(connected) {
-            self.active_monitors =
-                active_profile(&self.profiles, connected).map(ActiveMonitors::of);
+            self.active_monitors = current_profile(&self.profiles, connected, &self.chosen_profile)
+                .map(ActiveMonitors::of);
         }
     }
 
@@ -256,6 +347,7 @@ impl Config {
     /// displays, or while those are unknown the one active before. Workspaces moved by hand stay
     /// where they are unless the edit changed that profile's own displays.
     pub(crate) fn resume_profile(&mut self, before: &Self, connected: Option<&[ConnectedDisplay]>) {
+        self.chosen_profile = before.chosen_profile.clone();
         match connected {
             Some(connected) => self.select_profile(connected),
             None => {

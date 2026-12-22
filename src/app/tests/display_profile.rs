@@ -325,3 +325,32 @@ fn plugging_in_while_locked_moves_workspaces_on_unlock() {
     act(&mut rt, &home(), group());
     assert_placed(&rt, &home(), &[("1", 10, 0), ("F1", 30, 1), ("S", 20, 2)]);
 }
+
+/// Picking a profile in Settings moves the workspaces with the shortcuts, and going back to
+/// automatic returns them.
+#[test]
+fn workspaces_follow_a_profile_picked_by_hand() {
+    let config = CONFIG.replace(
+        "[[profiles]]",
+        "[[profiles]]\nname = \"swapped\"\ndisplays = 9\n[profiles.monitors]\n\"Office left\" = [\"F1\"]\n\"Office right\" = [\"S\"]\n[[profiles]]",
+    );
+    let mut rt = at_the_office();
+    rt.replace_config(Config::parse(&config).unwrap());
+    let chosen = rt.config.chosen_profile().clone();
+
+    chosen.set(Some("swapped".into()));
+    arrive(&mut rt, &office());
+    assert_eq!(rt.config.active_profile_name(), Some("swapped"));
+    act(&mut rt, &office(), group());
+    assert_placed(&rt, &office(), &[("1", 10, 0), ("F1", 30, 1), ("S", 20, 2)]);
+
+    // Saving config.toml keeps the choice.
+    rt.replace_config(Config::parse(&config).unwrap());
+    assert_eq!(rt.config.active_profile_name(), Some("swapped"));
+
+    chosen.set(None);
+    arrive(&mut rt, &office());
+    assert_eq!(rt.config.active_profile_name(), None);
+    act(&mut rt, &office(), group());
+    assert_placed(&rt, &office(), &[("1", 10, 0), ("S", 20, 1), ("F1", 30, 2)]);
+}

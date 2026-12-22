@@ -26,7 +26,10 @@ pub use paths::{
     clear_paused_after_skip_at, config_path, load_path, managed_display_env, modified, now,
     paused_after_skip, paused_after_skip_at, record_paused_after_skip, record_paused_after_skip_at,
 };
-pub use profiles::{ConnectedDisplay, DisplayProfile, ProfileDisplays, active_profile};
+pub(crate) use profiles::{ChosenProfile, current_profile};
+pub use profiles::{
+    ConnectedDisplay, DisplayProfile, ProfileDisplays, ProfileMatch, active_profile,
+};
 pub use write::{
     ConfigLock, lock_config, resolve_write_target, save_workspace_monitor_at, write_config_atomic,
 };
@@ -91,6 +94,7 @@ pub struct Config {
     profiles: Vec<DisplayProfile>,
     /// The matching profile's workspace displays, over `workspace_monitors`.
     active_monitors: Option<profiles::ActiveMonitors>,
+    chosen_profile: ChosenProfile,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -446,6 +450,7 @@ impl Config {
             shortcuts,
             profiles,
             active_monitors: None,
+            chosen_profile: ChosenProfile::default(),
         })
     }
 

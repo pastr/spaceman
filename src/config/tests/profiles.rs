@@ -190,3 +190,42 @@ main = [7]
     config.select_profile(&connected(&["Office"]));
     assert_eq!(on(&config, seven), DisplaySelector::Secondary);
 }
+
+#[test]
+fn a_profile_says_which_displays_it_misses() {
+    let config = Config::parse(
+        r#"
+version = 1
+[[profiles]]
+name = "home"
+displays = ["Left", "Right"]
+[profiles.monitors]
+Left = [1]
+"Bilt-in" = ["A", "S"]
+main = [2]
+[[profiles]]
+name = "one"
+displays = 1
+bindings = { "alt+5" = "switch 2" }
+"#,
+    )
+    .unwrap();
+    let [home, one] = config.profiles() else {
+        panic!("two profiles");
+    };
+    assert_eq!(
+        home.check(&connected(&["Left", "Laptop"])),
+        ProfileMatch::Missing(vec!["Right".into()])
+    );
+    let desk = connected(&["Left", "Right", "Built-in"]);
+    assert_eq!(home.check(&desk), ProfileMatch::Matches);
+    // The misspelled one is named once, and roles always resolve.
+    assert_eq!(home.absent_monitors(&desk), ["Bilt-in"]);
+    assert_eq!(
+        one.check(&desk),
+        ProfileMatch::Count {
+            wanted: 1,
+            connected: 3
+        }
+    );
+}

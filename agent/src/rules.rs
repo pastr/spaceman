@@ -54,45 +54,65 @@ mod cached_doc {
     use std::ops::{Deref, DerefMut};
     use std::sync::Mutex;
 
-    use spaceman::shortcuts::Shortcuts;
+    use spaceman::{
+        config::{Config, DisplayProfile},
+        shortcuts::Shortcuts,
+    };
     use toml_edit::DocumentMut;
+
+    /// What the agent's parser makes of the document, for the panes that draw it every frame.
+    #[derive(Clone, Default)]
+    pub(super) struct Parsed {
+        pub(super) shortcuts: Shortcuts,
+        pub(super) profiles: Vec<DisplayProfile>,
+    }
+
+    impl From<&Config> for Parsed {
+        fn from(config: &Config) -> Self {
+            Self {
+                shortcuts: config.shortcuts().clone(),
+                profiles: config.profiles().to_vec(),
+            }
+        }
+    }
 
     pub(super) struct CachedDoc {
         doc: DocumentMut,
-        shortcuts: Mutex<Option<Shortcuts>>,
+        parsed: Mutex<Option<Parsed>>,
     }
 
     impl Clone for CachedDoc {
         fn clone(&self) -> Self {
-            let cached = self.shortcuts.lock().ok().and_then(|guard| guard.clone());
+            let cached = self.parsed.lock().ok().and_then(|guard| guard.clone());
             Self {
                 doc: self.doc.clone(),
-                shortcuts: Mutex::new(cached),
+                parsed: Mutex::new(cached),
             }
         }
     }
 
     impl CachedDoc {
-        pub(super) fn new(doc: DocumentMut, shortcuts: Option<Shortcuts>) -> Self {
+        pub(super) fn new(doc: DocumentMut, parsed: Parsed) -> Self {
             Self {
                 doc,
-                shortcuts: Mutex::new(shortcuts),
+                parsed: Mutex::new(Some(parsed)),
             }
         }
 
-        pub(super) fn shortcuts(&self) -> Shortcuts {
-            if let Ok(guard) = self.shortcuts.lock()
+        pub(super) fn parsed<T>(&self, read: impl FnOnce(&Parsed) -> T) -> T {
+            if let Ok(guard) = self.parsed.lock()
                 && let Some(cached) = guard.as_ref()
             {
-                return cached.clone();
+                return read(cached);
             }
-            let parsed = spaceman::config::Config::parse(&self.doc.to_string())
-                .map(|config| config.shortcuts().clone())
+            let parsed = Config::parse(&self.doc.to_string())
+                .map(|config| Parsed::from(&config))
                 .unwrap_or_default();
-            if let Ok(mut guard) = self.shortcuts.lock() {
-                *guard = Some(parsed.clone());
+            let value = read(&parsed);
+            if let Ok(mut guard) = self.parsed.lock() {
+                *guard = Some(parsed);
             }
-            parsed
+            value
         }
     }
 
@@ -106,7 +126,7 @@ mod cached_doc {
 
     impl DerefMut for CachedDoc {
         fn deref_mut(&mut self) -> &mut DocumentMut {
-            if let Ok(mut guard) = self.shortcuts.lock() {
+            if let Ok(mut guard) = self.parsed.lock() {
                 *guard = None;
             }
             &mut self.doc
@@ -114,7 +134,7 @@ mod cached_doc {
     }
 }
 
-use cached_doc::CachedDoc;
+use cached_doc::{CachedDoc, Parsed};
 
 #[derive(Clone)]
 pub struct Doc {
@@ -148,13 +168,13 @@ impl Doc {
     pub fn parse(source: &str) -> Doc {
         match source.parse::<DocumentMut>() {
             Ok(doc) => {
-                let (shortcuts, error) = match spaceman::config::Config::parse(source) {
-                    Ok(config) => (Some(config.shortcuts().clone()), None),
-                    Err(error) => (Some(spaceman::shortcuts::Shortcuts::default()), Some(error)),
+                let (parsed, error) = match spaceman::config::Config::parse(source) {
+                    Ok(config) => (Parsed::from(&config), None),
+                    Err(error) => (Parsed::default(), Some(error)),
                 };
                 Doc {
                     path: None,
-                    doc: CachedDoc::new(doc, shortcuts),
+                    doc: CachedDoc::new(doc, parsed),
                     error,
                     pending_reload: false,
                 }
@@ -166,10 +186,7 @@ impl Doc {
     fn broken(path: Option<PathBuf>, error: String) -> Doc {
         Doc {
             path,
-            doc: CachedDoc::new(
-                DocumentMut::new(),
-                Some(spaceman::shortcuts::Shortcuts::default()),
-            ),
+            doc: CachedDoc::new(DocumentMut::new(), Parsed::default()),
             error: Some(error),
             pending_reload: false,
         }

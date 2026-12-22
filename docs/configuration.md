@@ -412,8 +412,13 @@ displays = 3                          # exactly three displays, a built-in one i
   profile's name as `display_profile`, or `null`. Workspaces move once the screen is unlocked, and
   windows that were hidden while their monitor was away can take about a second to come back.
 
-Rules and settings are the same under every profile. Settings › Workspaces shows the workspaces a
-profile places on its displays, marked `Set by profile`, while `spaceman workspaces` reads and edits
+Settings › Workspaces › `Display profiles` lists the profiles, which one is active and why the others
+are not, and names any display in the active profile's `monitors` that isn't connected (a misspelled
+name, or a laptop with its lid closed). `Use profile` picks one by hand; the pick ends when a display is
+connected or disconnected, or Spaceman restarts, and nothing is saved.
+
+Rules and settings are the same under every profile. The same pane shows the workspaces a profile
+places on its displays, marked `Set by profile`, while `spaceman workspaces` reads and edits
 `[[workspaces]]`. Settings › Shortcuts lists the active profile's bindings above the `[shortcuts]` it shows
 and edits; edit profiles themselves in `config.toml`.
 

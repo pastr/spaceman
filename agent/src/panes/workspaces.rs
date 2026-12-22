@@ -2,6 +2,7 @@
 //! referenced named workspaces.
 
 mod displays;
+mod profiles;
 #[cfg(test)]
 mod tests;
 
@@ -213,12 +214,13 @@ pub fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
             ui.edit(|doc| doc.set_per_display_workspaces(!per_display));
         },
     );
-    let mut cards = vec![controls::section(
+    let mut cards: Vec<El> = profiles::section(ui, p, layer).into_iter().collect();
+    cards.push(controls::section(
         p,
         "workspace-mode",
         "Multi-display",
         vec![mode_toggle],
-    )];
+    ));
     if per_display {
         cards.push(per_display_section(p, &choices));
         let launch_rows: Vec<El> = WorkspaceId::numbered()
@@ -663,9 +665,10 @@ fn monitor_row(
     )
 }
 
-/// Playground: a display profile that puts workspaces 4, 5 and F1 on the second display.
+/// Playground: an active display profile that puts workspaces 4, 5 and F1 on the second display
+/// and names one that isn't connected, above one for another desk.
 pub(crate) fn fixture_profile(ui: &mut Ui) {
-    let source = "version = 1\n[[profiles]]\nname = \"home\"\ndisplays = 2\n[profiles.monitors]\nsecondary = [4, 5, \"F1\"]\n";
+    let source = "version = 1\n[[profiles]]\nname = \"home\"\ndisplays = 2\n[profiles.monitors]\nsecondary = [4, 5, \"F1\"]\n\"Side Display\" = [\"A\"]\n[[profiles]]\nname = \"office\"\ndisplays = [\"DELL P2422HE\", \"DELL P2317H\"]\n[profiles.bindings]\n\"alt+5\" = \"switch 5 F1\"\n";
     ui.doc = Doc::parse(source);
     if let (Some(agent), Ok(config)) = (&mut ui.agent, spaceman::config::Config::parse(source)) {
         agent.display_profile = config.profiles().first().cloned();

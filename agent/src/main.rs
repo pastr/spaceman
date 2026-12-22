@@ -56,6 +56,8 @@ pub enum Menu {
     Default(usize),
     /// Pick an app to launch when switching to this workspace.
     Launch(spaceman::WorkspaceId),
+    /// Pick the display profile to use.
+    Profile,
 }
 
 pub struct Ui {

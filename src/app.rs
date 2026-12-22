@@ -614,6 +614,7 @@ pub struct PreparedAgent {
     scope: ManagementScope,
     hotkey_workspaces: Vec<WorkspaceId>,
     settings: app_loop::RuntimeSettingsSnapshot,
+    chosen_profile: crate::config::ChosenProfile,
     controls: Receiver<ControlRequest>,
     control_server: control::Server,
     bridge: UiBridge,
@@ -647,6 +648,7 @@ pub fn prepare() -> Result<(PreparedAgent, UiBridge), String> {
         config.select_profile(&outputs.connected());
     }
     let settings = app_loop::RuntimeSettingsSnapshot::from_config(&config);
+    let chosen_profile = config.chosen_profile().clone();
     let mut configured_workspaces = Workspaces::default();
     config.configure_workspaces(&mut configured_workspaces);
     let mut hotkey_workspaces = WorkspaceId::numbered()
@@ -705,6 +707,7 @@ pub fn prepare() -> Result<(PreparedAgent, UiBridge), String> {
             scope,
             hotkey_workspaces,
             settings,
+            chosen_profile,
             controls,
             control_server,
             bridge: bridge.clone(),
@@ -769,6 +772,7 @@ impl PreparedAgent {
                 events,
                 hotkey_workspaces: self.hotkey_workspaces,
                 settings: self.settings,
+                chosen_profile: self.chosen_profile,
                 trusted,
                 setup_tour_open,
                 paused_after_skip: crate::config::paused_after_skip(),
