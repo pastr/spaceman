@@ -249,7 +249,16 @@ impl<B: WorkspaceBackend> WorkspaceRuntime<B> {
             self.rollback_switch(Vec::new(), &incoming, &incoming_originals, output, &outputs);
             return Err(WorkerError::Cancelled);
         }
-        if layout.blocked {
+        // A tile Accessibility cannot reach was closed while hidden, or is on
+        // another macOS desktop. It must not hide the windows beside it; it
+        // keeps its recovery frame, and observation settles its slot. With
+        // nothing else to show, the workspace on screen stays.
+        let skipped = if incoming.is_empty() {
+            &[][..]
+        } else {
+            &reveal.unreachable
+        };
+        if layout.blocked_despite(skipped) {
             log_event!("switch rollback: workspace {workspace} layout blocked");
             let exclude: Vec<_> = reveal
                 .gone

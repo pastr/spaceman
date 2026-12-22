@@ -636,9 +636,9 @@ impl<B: WorkspaceBackend> WorkspaceRuntime<B> {
     /// [`Self::write_recovery_frame`], also saying whether this write's
     /// Accessibility "gone" was refuted by the window server (it still lists
     /// the window and its app runs), which turns the outcome `Unavailable`.
-    /// A switch skips such a float instead of rolling back (#844); a tile still
-    /// has to be laid out, so its switch rolls back as before. An app that is
-    /// merely not answering is never refuted.
+    /// A switch skips such a window instead of rolling back (#844), unless it is
+    /// a tile with nothing beside it to show. An app that is merely not
+    /// answering is never refuted.
     pub(in crate::app) fn write_recovery_frame_noting_refuted(
         &mut self,
         window: &crate::PhysicalWindowId,

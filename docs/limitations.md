@@ -31,9 +31,10 @@ Spaceman is an experimental public preview rather than a broadly qualified relea
   shortcuts/commands briefly hold (~0.7 s after Space slides or cross-Space app activations, and
   during plus ~1.5 s after 3- or 4-finger horizontal trackpad swipes) so two Spaces' windows are
   never tiled together; `Control+arrow` holds only once macOS reports the Space change. Accessibility
-  cannot move parked windows on an inactive Space until that Space is shown: tiled switches roll
-  back, floating switches proceed while retrying once per second, and pause/quit keeps recovery
-  entries until reachable.
+  cannot move parked windows on an inactive Space until that Space is shown: a switch
+  proceeds without such windows (or ones their app closed while they were hidden) while retrying once
+  per second, rolls back when its workspace has only such tiles, and pause/quit keeps recovery entries
+  until reachable.
 - **Mission Control:** Parked windows sit just past a display's bottom corner. While Mission
   Control, App Exposé, or Show Desktop is open (and for ~0.35 s as it closes), Spaceman holds
   background layout, hover focus, drag gestures, and focused-window tile commands so overview

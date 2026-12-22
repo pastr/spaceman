@@ -27,8 +27,26 @@ pub(super) struct CycleStatus {
 
 pub(super) struct LayoutStatus {
     pub(super) failed: usize,
-    pub(super) blocked: bool,
+    /// The layout stopped before it wrote every tile.
+    incomplete: bool,
+    /// Tiles Accessibility reported gone.
+    gone: Vec<crate::PhysicalWindowId>,
     pub(super) unavailable: Vec<crate::PhysicalWindowId>,
+}
+
+impl LayoutStatus {
+    /// Whether a tile could not be laid out, so what it was for must roll back.
+    pub(super) fn blocked(&self) -> bool {
+        self.blocked_despite(&[])
+    }
+
+    /// [`Self::blocked`], for a caller that goes ahead without the `skipped` tiles it already
+    /// knows Accessibility cannot reach.
+    pub(super) fn blocked_despite(&self, skipped: &[crate::PhysicalWindowId]) -> bool {
+        self.incomplete
+            || !self.unavailable.is_empty()
+            || self.gone.iter().any(|window| !skipped.contains(window))
+    }
 }
 
 #[derive(Clone)]
@@ -745,22 +763,20 @@ impl<B: WorkspaceBackend> WorkspaceRuntime<B> {
         let expected = placements.iter().filter(|p| p.window.is_some()).count();
         // Deferred means a drag is in progress and layout retries next cycle;
         // it must not be treated as a failure that rolls back a switch.
-        let blocked = results.len() != expected
-            || results.iter().any(|result| {
-                matches!(
-                    result.outcome,
-                    macos::ApplyOutcome::Gone | macos::ApplyOutcome::Unavailable
-                )
-            });
-        let unavailable = results
-            .iter()
-            .filter(|result| result.outcome == macos::ApplyOutcome::Unavailable)
-            .map(|result| result.window.clone())
-            .collect();
+        let with_outcome = |outcome| {
+            results
+                .iter()
+                .filter(|result| result.outcome == outcome)
+                .map(|result| result.window.clone())
+                .collect()
+        };
+        let gone = with_outcome(macos::ApplyOutcome::Gone);
+        let unavailable = with_outcome(macos::ApplyOutcome::Unavailable);
         (
             LayoutStatus {
                 failed,
-                blocked,
+                incomplete: results.len() != expected,
+                gone,
                 unavailable,
             },
             results,
