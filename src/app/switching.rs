@@ -13,6 +13,7 @@ use super::commands::{CommandOrigin, WorkspaceFocusOutcome};
 
 mod batch;
 mod ghost;
+mod group;
 mod launch;
 pub(in crate::app) use launch::CachedServerFrames;
 mod moves;

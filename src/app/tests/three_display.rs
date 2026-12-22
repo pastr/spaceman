@@ -1,25 +1,25 @@
 use super::*;
 
-const LEFT: crate::Rect = crate::Rect {
+pub(super) const LEFT: crate::Rect = crate::Rect {
     x: -1440,
     y: -583,
     width: 1440,
     height: 2530,
 };
-const CENTER: crate::Rect = crate::Rect {
+pub(super) const CENTER: crate::Rect = crate::Rect {
     x: 0,
     y: 30,
     width: 2560,
     height: 1410,
 };
-const RIGHT: crate::Rect = crate::Rect {
+pub(super) const RIGHT: crate::Rect = crate::Rect {
     x: 2560,
     y: -539,
     width: 1440,
     height: 2530,
 };
 
-fn trio() -> macos::DisplayOutputs {
+pub(super) fn trio() -> macos::DisplayOutputs {
     let display = |id: &str, frame, is_main| macos::DisplayOutput {
         id: id.into(),
         name: id.into(),
@@ -42,7 +42,7 @@ fn trio() -> macos::DisplayOutputs {
     .unwrap()
 }
 
-fn win(id: u32) -> crate::PhysicalWindowId {
+pub(super) fn win(id: u32) -> crate::PhysicalWindowId {
     crate::PhysicalWindowId {
         app: AppInstanceId {
             pid: id as i32,
@@ -75,7 +75,7 @@ fn rig(windows: &[(u32, u8, crate::Rect)]) -> WorkspaceRuntime<FakeBackend> {
 
 /// [`rig`] with `extra` config before `[settings]` and workspaces 9 and 10 on `nine_on`
 /// (`"left"` leaves the right display with no workspace).
-fn rig_with(
+pub(super) fn rig_with(
     windows: &[(u32, u8, crate::Rect)],
     extra: &str,
     nine_on: &str,
@@ -133,7 +133,7 @@ monitor = '{id}'
     rt
 }
 
-fn act(rt: &mut WorkspaceRuntime<FakeBackend>, action: WorkerAction) {
+pub(super) fn act(rt: &mut WorkspaceRuntime<FakeBackend>, action: WorkerAction) {
     let Some(WorkerResult::Status { result, .. }) = rt.execute(
         WorkerCommand::Action(action, trio()),
         &AtomicBool::new(false),
@@ -144,7 +144,7 @@ fn act(rt: &mut WorkspaceRuntime<FakeBackend>, action: WorkerAction) {
     rt.focus.age_request(super::super::focus::FOCUS_SETTLE);
 }
 
-fn focused(rt: &WorkspaceRuntime<FakeBackend>) -> Option<u32> {
+pub(super) fn focused(rt: &WorkspaceRuntime<FakeBackend>) -> Option<u32> {
     rt.backend.focused.as_ref().map(|window| window.window_id)
 }
 

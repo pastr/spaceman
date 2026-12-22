@@ -342,6 +342,8 @@ pub enum Key {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Command {
     Switch(WorkspaceId),
+    /// Show two or more workspaces, each on its own display, and focus the first.
+    SwitchGroup(Vec<WorkspaceId>),
     Move(WorkspaceId),
     MoveFollow(WorkspaceId),
     /// Show the next or previous workspace of the focused display (the Workspace Steps Lab).
@@ -372,7 +374,7 @@ pub enum Command {
     Retile,
 }
 
-pub const COMMAND_USAGE: &str = "switch WORKSPACE|switch next|prev|move WORKSPACE [--follow]|move next|prev [--follow]|move-tab WORKSPACE [--follow]|back-and-forth|move-workspace [next|prev|DISPLAY]|focus DIR|focus next|focus prev|focus recent|move-direction DIR|layout|fullscreen|float|pin|resize shrink|resize grow|resize width|height POINTS|balance|retile|none";
+pub const COMMAND_USAGE: &str = "switch WORKSPACE [WORKSPACE...]|switch next|prev|move WORKSPACE [--follow]|move next|prev [--follow]|move-tab WORKSPACE [--follow]|back-and-forth|move-workspace [next|prev|DISPLAY]|focus DIR|focus next|focus prev|focus recent|move-direction DIR|layout|fullscreen|float|pin|resize shrink|resize grow|resize width|height POINTS|balance|retile|none";
 
 /// `[shortcuts]` as written.
 #[derive(Deserialize)]
@@ -575,6 +577,9 @@ pub fn parse_command(source: &str) -> Result<Option<Command>, String> {
             Some(step) => Command::SwitchStep(step),
             None => Command::Switch(WorkspaceId::parse(target)?),
         },
+        ["switch", group @ ..] if group.len() > 1 => {
+            Command::SwitchGroup(parse_workspace_group(group)?)
+        }
         ["move", target] => match WorkspaceStep::parse(target) {
             Some(step) => Command::MoveStep(step),
             None => Command::Move(WorkspaceId::parse(target)?),
@@ -616,17 +621,40 @@ pub fn parse_command(source: &str) -> Result<Option<Command>, String> {
     Ok(Some(command))
 }
 
+/// The workspaces of `switch 5 S F`, in order and each named once.
+pub(crate) fn parse_workspace_group(names: &[&str]) -> Result<Vec<WorkspaceId>, String> {
+    let mut group = Vec::with_capacity(names.len());
+    for name in names {
+        let workspace = WorkspaceId::parse(name)?;
+        if group.contains(&workspace) {
+            return Err(format!("workspace {workspace} appears twice"));
+        }
+        group.push(workspace);
+    }
+    Ok(group)
+}
+
+/// `5, S, F`: a workspace group in logs and `ctl` replies.
+pub(crate) fn workspace_list(group: &[WorkspaceId]) -> String {
+    group
+        .iter()
+        .map(ToString::to_string)
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 impl Command {
-    /// The workspace this command needs enabled, if any.
+    /// The workspaces this command needs enabled.
     #[must_use]
-    pub const fn workspace(&self) -> Option<WorkspaceId> {
+    pub const fn workspaces(&self) -> &[WorkspaceId] {
         match self {
+            Self::SwitchGroup(group) => group.as_slice(),
             Self::Switch(workspace)
             | Self::Move(workspace)
             | Self::MoveFollow(workspace)
             | Self::MoveTab(workspace)
-            | Self::MoveTabFollow(workspace) => Some(*workspace),
-            _ => None,
+            | Self::MoveTabFollow(workspace) => std::slice::from_ref(workspace),
+            _ => &[],
         }
     }
 
@@ -635,6 +663,7 @@ impl Command {
     pub fn description(&self) -> String {
         match self {
             Self::Switch(workspace) => format!("switch workspace {workspace}"),
+            Self::SwitchGroup(group) => format!("switch workspaces {}", workspace_list(group)),
             Self::Move(workspace) => format!("move window to workspace {workspace}"),
             Self::MoveFollow(workspace) => {
                 format!("move window to workspace {workspace} and follow")
@@ -762,6 +791,7 @@ mod tests {
         let s = WorkspaceId::named('S').unwrap();
         for (source, expected) in [
             ("switch 3", Some(Command::Switch(three))),
+            ("switch 3 S", Some(Command::SwitchGroup(vec![three, s]))),
             ("move S", Some(Command::Move(s))),
             ("move S --follow", Some(Command::MoveFollow(s))),
             ("move --follow 3", Some(Command::MoveFollow(three))),
@@ -821,6 +851,9 @@ mod tests {
         assert!(parse_command("explode").is_err());
         assert!(parse_command("switch 11").is_err());
         assert!(parse_command("switch previous").is_err());
+        assert!(parse_command("switch").is_err());
+        assert!(parse_command("switch 3 next").is_err());
+        assert!(parse_command("switch 3 S 3").is_err());
         assert!(parse_command("move-tab next").is_err());
         assert!(parse_command("focus sideways").is_err());
         for invalid in [

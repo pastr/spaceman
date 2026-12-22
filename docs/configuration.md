@@ -248,7 +248,7 @@ option_click_keep_visible = true      # default: true; Option-click won't hide t
   (`enter`), `tab`, `space`, `escape` (`esc`), `backspace` (`delete`), `forwarddelete`, `home`,
   `end`, `pageup`, `pagedown`, and `f1`–`f12`. Global chords intercept keys in every app (`alt+left`
   replaces Option+arrow word jump in text fields).
-- **Commands:** `"none"` (unbinds a built-in chord) or `switch WORKSPACE`, `switch next|prev`,
+- **Commands:** `"none"` (unbinds a built-in chord) or `switch WORKSPACE [WORKSPACE...]`, `switch next|prev`,
   `move WORKSPACE [--follow]`, `move next|prev [--follow]`, `move-tab WORKSPACE [--follow]`,
   `back-and-forth`, `move-workspace [next|prev|DISPLAY]`, `focus left|down|up|right|next|prev|recent`,
   `move-direction left|down|up|right`, `layout`, `fullscreen`, `float`, `pin`, `resize shrink|grow`,
@@ -256,6 +256,14 @@ option_click_keep_visible = true      # default: true; Option-click won't hide t
   Bindings claim chords ahead of built-ins; with `defaults = false`, at least one command must be
   bound. Duplicate chords or unknown keys/commands are config errors; bindings for disabled
   workspaces or untypeable keys are skipped and logged in `agent.log`.
+- **Workspace groups:** `switch` with two or more workspaces shows each one on the display it is
+  assigned to and focuses the first, so `"alt+5" = "switch 5 S F"` changes three monitors at once.
+  Workspaces already on screen stay as they are, and pressing the chord again with the whole group
+  up and the first focused cycles that workspace's tiles. When several of them fall on one display
+  (a monitor is unplugged), only the earliest listed shows. A named workspace has to be enabled by a
+  `[[workspaces]]` entry or `route` rule, or the binding is skipped. The Workspace HUD appears on the
+  focused workspace's display only. Settings › Shortcuts lists each group with its keys; edit groups in
+  `config.toml`.
 - **Base modifier and non-US layouts:** `modifier` moves every built-in shortcut at once (`Shift` is
   reserved for built-in Move chords; explicit `bindings` keep their exact chords). Built-in plain
   `alt`/`alt+shift` shortcuts never claim a key that is the active layout's only way to type

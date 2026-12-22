@@ -342,6 +342,9 @@ impl<B: WorkspaceBackend> WorkspaceRuntime<B> {
             WorkerAction::SwitchWorkspace(workspace) => {
                 self.switch_workspace(workspace, outputs, cancelled, origin)
             }
+            WorkerAction::SwitchGroup(group) => {
+                self.switch_group(&group, outputs, cancelled, origin)
+            }
             // A menu-bar or HUD click on the workspace already up re-focuses it;
             // clicking it again must not jump to another window.
             WorkerAction::SelectWorkspace(workspace) => {

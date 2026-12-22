@@ -60,6 +60,7 @@ mod startup;
 mod state_machine;
 mod support;
 mod switch_batch;
+mod switch_group;
 mod switch_repeat;
 mod switcher;
 mod switching;

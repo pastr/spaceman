@@ -138,6 +138,7 @@ pub(super) const fn changes_workspace(action: &WorkerAction) -> bool {
     matches!(
         action,
         WorkerAction::SwitchWorkspace(_)
+            | WorkerAction::SwitchGroup(_)
             | WorkerAction::SelectWorkspace(_)
             | WorkerAction::StepWorkspace(_)
             | WorkerAction::WorkspaceBackAndForth
@@ -399,6 +400,9 @@ mod tests {
 
         // Workspace-changing actions cancel active scrubs and clear stale last_scrub_commit.
         assert!(changes_workspace(&WorkerAction::SwitchWorkspace(ws1)));
+        assert!(changes_workspace(&WorkerAction::SwitchGroup(vec![
+            ws1, ws2
+        ])));
         assert!(changes_workspace(&WorkerAction::SelectWorkspace(ws1)));
         assert!(changes_workspace(&WorkerAction::StepWorkspace(
             crate::WorkspaceStep::Next

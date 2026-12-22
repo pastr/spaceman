@@ -333,6 +333,11 @@ pub(crate) const SCENES: &[Scene] = &[
         reset_fixture(ui, Pane::Shortcuts);
         shortcuts::fixture_custom(ui);
     }),
+    // A workspace group on Option+5: its own row, and no unset row for workspace 5.
+    ("shortcuts-group", |ui| {
+        reset_fixture(ui, Pane::Shortcuts);
+        shortcuts::fixture_group(ui);
+    }),
     // Live Secure Input held by 1Password: the Modifier header names the holding app.
     ("shortcuts-secure-input", |ui| {
         reset_fixture(ui, Pane::Shortcuts);

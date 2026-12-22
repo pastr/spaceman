@@ -287,6 +287,8 @@ pub(crate) enum Action {
 pub(crate) enum WorkerAction {
     Retile,
     SwitchWorkspace(WorkspaceId),
+    /// `switch 5 S F`: show each workspace on its own display, then focus the first.
+    SwitchGroup(Vec<WorkspaceId>),
     /// The Desk Switcher's commit: show `workspace` and focus exactly `target` on it in one
     /// worker turn, so no other window of it takes focus on the way; no target focuses the
     /// workspace's entry window as a switch does.
@@ -373,6 +375,12 @@ impl WorkerAction {
             Self::Retile => "retile queued".into(),
             Self::SwitchWorkspace(workspace) | Self::SelectWorkspace(workspace) => {
                 format!("switch to workspace {workspace} queued")
+            }
+            Self::SwitchGroup(group) => {
+                format!(
+                    "switch to workspaces {} queued",
+                    crate::shortcuts::workspace_list(group)
+                )
             }
             Self::SwitchTarget {
                 workspace,

@@ -273,6 +273,14 @@ fn workspace_running_note(
     running_rows: &[workspaces::WorkspaceRow],
     entry: &workspaces::WorkspaceRow,
 ) -> Option<String> {
+    if entry.key.starts_with(workspaces::GROUP_KEY) {
+        let still = running_rows.iter().find(|row| row.key == entry.key);
+        return match still {
+            Some(row) if row.keys == entry.keys => None,
+            Some(row) => Some(format!("Still runs {}", workspace_row_caps(&row.keys))),
+            None => Some("Not running yet".to_owned()),
+        };
+    }
     let (kind, rest) = if let Some(rest) = entry.key.strip_prefix("switch") {
         (workspaces::WorkspaceKind::Switch, rest)
     } else {
@@ -636,6 +644,13 @@ pub(crate) fn fixture_recording(ui: &mut Ui, message: Option<&str>) {
         held: catalog::PRESETS[1].1,
         message: message.map(str::to_owned),
     };
+}
+
+/// Playground: Option+5 showing two workspaces at once.
+pub(crate) fn fixture_group(ui: &mut Ui) {
+    ui.doc = crate::rules::Doc::parse(
+        "version = 1\n[[workspaces]]\nworkspace = \"S\"\nmonitor = \"secondary\"\n[shortcuts.bindings]\n\"alt+5\" = \"switch 5 S\"\n",
+    );
 }
 
 /// Playground: the Control + Option base, Previous workspace on ⌘⌥P just saved, and Move

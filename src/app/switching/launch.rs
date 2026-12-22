@@ -73,8 +73,19 @@ impl<B: WorkspaceBackend> WorkspaceRuntime<B> {
         cancelled: &AtomicBool,
         origin: CommandOrigin,
     ) -> Result<CycleStatus, WorkerError> {
-        let prior = self.active_always_on_choice();
         let workspace = self.resolve_switch_workspace(workspace, &outputs);
+        self.switch_resolved_workspace(workspace, outputs, cancelled, origin)
+    }
+
+    /// [`Self::switch_workspace`] for the exact `workspace`, whichever display has focus.
+    pub(in crate::app) fn switch_resolved_workspace(
+        &mut self,
+        workspace: WorkspaceId,
+        outputs: macos::DisplayOutputs,
+        cancelled: &AtomicBool,
+        origin: CommandOrigin,
+    ) -> Result<CycleStatus, WorkerError> {
+        let prior = self.active_always_on_choice();
         let launch_bundles = self
             .config
             .workspace_launches(workspace.canonical())

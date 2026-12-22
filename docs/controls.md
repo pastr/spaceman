@@ -234,6 +234,7 @@ links `~/.local/bin/spaceman`, and direct ZIP installs bundle
 | `spaceman ctl debug` | Print title-free displays, tiles, floats, directional `targets`, and `parking_exempt` JSON |
 | `spaceman ctl settings` | Print agent-only Settings state JSON |
 | `spaceman ctl switch WORKSPACE\|next\|prev` | Switch to workspace `1`–`10` / enabled `A`–`Z` (repeats cycle tiles), or step along the display |
+| `spaceman ctl switch WORKSPACE WORKSPACE...` | Show each workspace on its own display and focus the first ([Workspace groups](configuration.md#shortcuts)) |
 | `spaceman ctl switch-target WORKSPACE [--window ID \| --slot ID]` | Switch to `WORKSPACE` and focus one exact window or slot without repeat cycling; with `per_display_workspaces = true`, `1`–`10` means the focused display's workspace, or the display whose workspace of that number holds the window or slot |
 | `spaceman ctl back-and-forth` | Focus the previously focused workspace (`Option+Tab`) |
 | `spaceman ctl move-workspace [next\|prev\|DISPLAY]` | Move the focused workspace to another display (default `next`) |

@@ -326,6 +326,7 @@ fn push_scratchpad(plan: &mut PlanBuilder<'_>) {
 fn worker_action(command: &Command) -> WorkerAction {
     match command {
         Command::Switch(workspace) => WorkerAction::SwitchWorkspace(*workspace),
+        Command::SwitchGroup(group) => WorkerAction::SwitchGroup(group.clone()),
         Command::Move(workspace) => WorkerAction::MoveFocused(*workspace),
         Command::MoveFollow(workspace) => WorkerAction::MoveFocusedFollow(*workspace),
         Command::SwitchStep(step) => WorkerAction::StepWorkspace(*step),
@@ -463,8 +464,10 @@ impl<'a> PlanBuilder<'a> {
             self.occupied.insert(chord, format!("{source} (unbound)"));
             return;
         };
-        if let Some(workspace) = command.workspace()
-            && !enabled.contains(&workspace)
+        if let Some(workspace) = command
+            .workspaces()
+            .iter()
+            .find(|workspace| !enabled.contains(workspace))
         {
             self.occupied
                 .insert(chord, format!("{source} (unavailable)"));
@@ -1122,6 +1125,36 @@ mod tests {
         let plan = HotkeyPlan::from_layout(&enabled, &bindings, &layout()).unwrap();
         assert_eq!(registration(&plan, &next).len(), 1);
         assert!(plan.warnings.is_empty(), "{:?}", plan.warnings);
+    }
+
+    #[test]
+    fn workspace_group_binding_needs_every_member_enabled() {
+        let s = WorkspaceId::named('S').unwrap();
+        let group = WorkerAction::SwitchGroup(vec![WorkspaceId::new(5).unwrap(), s]);
+        let bindings = shortcuts(true, r#""alt+5" = "switch 5 S""#);
+        let mut enabled = WorkspaceId::numbered().collect::<Vec<_>>();
+        let plan = HotkeyPlan::from_layout(&enabled, &bindings, &layout()).unwrap();
+        assert!(registration(&plan, &group).is_empty());
+        assert!(
+            plan.warnings
+                .iter()
+                .any(|warning| warning.contains("workspace S is not enabled")),
+            "{:?}",
+            plan.warnings
+        );
+        enabled.push(s);
+        let plan = HotkeyPlan::from_layout(&enabled, &bindings, &layout()).unwrap();
+        assert_eq!(registration(&plan, &group).len(), 1);
+        // The group replaces Option+5's built-in switch.
+        assert_eq!(action(&plan, "switch workspace 5"), None);
+        assert!(
+            !plan
+                .warnings
+                .iter()
+                .any(|warning| warning.contains("alt+5")),
+            "{:?}",
+            plan.warnings
+        );
     }
 
     #[test]

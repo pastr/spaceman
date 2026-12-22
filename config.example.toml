@@ -145,6 +145,7 @@ monitor = "main"
 # "alt+shift+ctrl+left" = "focus left"
 # "alt+shift+ctrl+right" = "focus right"
 # "alt+shift+b" = "balance"
+# "alt+5" = "switch 5 S F"  # show three workspaces at once, each on its own monitor; focus 5
 # "ctrl+alt+w" = "resize width 1200"
 
 # Labs are experimental features, each off by default. scratchpad = true adds an

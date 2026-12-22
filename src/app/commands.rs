@@ -30,6 +30,7 @@ impl CommandOrigin {
     pub(super) const fn of(action: &WorkerAction) -> Self {
         match action {
             WorkerAction::SwitchWorkspace(_)
+            | WorkerAction::SwitchGroup(_)
             | WorkerAction::SwitchTarget { .. }
             | WorkerAction::SwitcherBring { .. }
             | WorkerAction::WorkspaceBackAndForth

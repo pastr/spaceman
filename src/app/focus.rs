@@ -659,6 +659,16 @@ impl FocusTracker {
         self.history.current = Some(workspace);
     }
 
+    /// After a workspace group, makes the workspace focused `before` it the previous one, in
+    /// place of a member that took focus on the way.
+    pub(super) fn restore_previous_workspace(&mut self, before: WorkspaceHistory) {
+        self.history.previous = if before.current == self.history.current {
+            before.previous
+        } else {
+            before.current.or(self.history.previous)
+        };
+    }
+
     pub(super) fn restores_fullscreen(&self, workspace: WorkspaceId) -> bool {
         self.fullscreen_restore.contains(&workspace)
     }

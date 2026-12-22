@@ -52,6 +52,9 @@ pub enum RowKeys {
     Chords(Vec<Chord>),
 }
 
+/// How a workspace group's row key starts.
+pub const GROUP_KEY: &str = "group-";
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct WorkspaceRow {
     pub key: String,
@@ -106,8 +109,54 @@ pub fn switch_keys(shortcuts: &Shortcuts, workspace: WorkspaceId) -> Option<Stri
         .map(|chord| chord.keycaps().concat())
 }
 
+/// Whether `workspace`'s own switch key runs a group that shows it (`"alt+5" = "switch 5 S"`).
+/// The group's row covers that key, so a row saying the workspace has none would mislead.
+fn switched_by_its_group(
+    shortcuts: &Shortcuts,
+    kind: WorkspaceKind,
+    workspace: WorkspaceId,
+) -> bool {
+    let default = default_chord(kind, workspace, shortcuts.modifier);
+    kind == WorkspaceKind::Switch
+        && matches!(
+            shortcuts.binding(default),
+            Some(Some(Command::SwitchGroup(group))) if group.contains(&workspace)
+        )
+}
+
+/// `Switch to workspaces 5, S`: a group as Settings names it.
+pub fn group_title(group: &[WorkspaceId]) -> String {
+    let names: Vec<_> = group.iter().map(ToString::to_string).collect();
+    format!("Switch to workspaces {}", names.join(", "))
+}
+
+/// One row per workspace group bound in `config.toml`, with every chord that runs it.
+fn group_rows(shortcuts: &Shortcuts) -> Vec<WorkspaceRow> {
+    let mut groups: Vec<(&[WorkspaceId], Vec<Chord>)> = Vec::new();
+    for binding in &shortcuts.bindings {
+        let Some(Command::SwitchGroup(group)) = &binding.command else {
+            continue;
+        };
+        match groups.iter_mut().find(|(known, _)| known == group) {
+            Some((_, chords)) => chords.push(binding.chord),
+            None => groups.push((group, vec![binding.chord])),
+        }
+    }
+    groups
+        .into_iter()
+        .map(|(group, chords)| {
+            let names: Vec<_> = group.iter().map(ToString::to_string).collect();
+            WorkspaceRow {
+                key: format!("{GROUP_KEY}{}", names.join("-")),
+                title: group_title(group),
+                keys: RowKeys::Chords(chords),
+            }
+        })
+        .collect()
+}
+
 /// All workspace rows for the Workspaces card in Settings › Shortcuts: numbered Switch and Move,
-/// then named Switch and Move.
+/// then named Switch and Move, then workspace groups.
 pub fn rows(shortcuts: &Shortcuts, named: &[WorkspaceId]) -> Vec<WorkspaceRow> {
     let mut out = Vec::new();
     for kind in [WorkspaceKind::Switch, WorkspaceKind::Move] {
@@ -116,6 +165,7 @@ pub fn rows(shortcuts: &Shortcuts, named: &[WorkspaceId]) -> Vec<WorkspaceRow> {
     for kind in [WorkspaceKind::Switch, WorkspaceKind::Move] {
         out.extend(named_rows(shortcuts, named, kind, None));
     }
+    out.extend(group_rows(shortcuts));
     out
 }
 
@@ -170,6 +220,8 @@ fn numbered_rows(
         let chords = active_chords(shortcuts, kind, workspace);
         if shortcuts.defaults && chords == [default] {
             default_numbers.push(number);
+        } else if chords.is_empty() && switched_by_its_group(shortcuts, kind, workspace) {
+            continue;
         } else if shortcuts.defaults || !chords.is_empty() {
             entries.push((
                 number,
@@ -223,6 +275,8 @@ fn named_rows(
         let chords = active_chords(shortcuts, kind, workspace);
         if shortcuts.defaults && chords == [default] {
             default_letters.push(letter);
+        } else if chords.is_empty() && switched_by_its_group(shortcuts, kind, workspace) {
+            continue;
         } else if shortcuts.defaults || !chords.is_empty() {
             entries.push((
                 letter,
@@ -497,6 +551,27 @@ mod tests {
             }
         );
         assert_eq!(list[4].title, "Move window to a named workspace");
+    }
+
+    #[test]
+    fn a_workspace_group_has_its_own_row_in_place_of_an_unset_one() {
+        let shortcuts = parse(
+            "[shortcuts.bindings]\n\"alt+5\" = \"switch 5 S\"\n\"ctrl+alt+g\" = \"switch 5 S\"\n\"alt+6\" = \"switch 7 8\"\n",
+        );
+        let list = rows(&shortcuts, &[WorkspaceId::named('S').unwrap()]);
+        let titles: Vec<_> = list.iter().map(|row| row.title.as_str()).collect();
+        assert_eq!(titles[0], "Switch to workspace 1–4, 7–10");
+        // Workspace 6's key shows other workspaces, so 6 really has no shortcut; 5's does show 5.
+        assert_eq!(titles[1], "Switch to workspace 6");
+        assert_eq!(list[1].keys, RowKeys::Chords(Vec::new()));
+        assert!(!titles.contains(&"Switch to workspace 5"), "{titles:?}");
+        let groups = &list[list.len() - 2..];
+        assert_eq!(groups[0].title, "Switch to workspaces 5, S");
+        assert_eq!(
+            groups[0].keys,
+            RowKeys::Chords(vec![chord("alt+5"), chord("ctrl+alt+g")])
+        );
+        assert_eq!(groups[1].title, "Switch to workspaces 7, 8");
     }
 
     #[test]
